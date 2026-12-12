@@ -29,11 +29,11 @@ public class MainActivity extends Activity {
     // API 28-32 uses a signature permission; the not-exported receiver flag starts at API 33.
     @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag")
     @Override public void onCreate(Bundle state){super.onCreate(state);
-        getWindow().setStatusBarColor(Color.rgb(249,235,214));getWindow().setNavigationBarColor(Color.rgb(249,235,214));
-        web=new WebView(this);web.setBackgroundColor(Color.rgb(249,235,214));
+        getWindow().setStatusBarColor(Color.rgb(255,250,243));getWindow().setNavigationBarColor(Color.rgb(255,250,243));
+        web=new WebView(this);web.setBackgroundColor(Color.rgb(255,250,243));
         // WebView does not reliably inset its HTML viewport when padded directly.
         // Inset the parent instead so fixed controls and the keyboard share the safe viewport.
-        FrameLayout viewport=new FrameLayout(this);viewport.setBackgroundColor(Color.rgb(249,235,214));
+        FrameLayout viewport=new FrameLayout(this);viewport.setBackgroundColor(Color.rgb(255,250,243));
         viewport.addView(web,new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));setContentView(viewport);
         if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(false);getWindow().getInsetsController().setSystemBarsAppearance(WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);viewport.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=insets.getInsets(WindowInsets.Type.ime());v.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));return WindowInsets.CONSUMED;});viewport.requestApplyInsets();}
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(false);settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);settings.setTextZoom(100);

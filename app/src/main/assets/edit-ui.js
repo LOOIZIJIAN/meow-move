@@ -70,7 +70,7 @@ function target(entry){const p=entry?.plan;return p&&Number.isFinite(p.weight)?'
 
 // Called with fresh text from the plan file or a paste. A file read at resume is quiet unless it is new.
 function receive(text,{fresh=false,paste=false}={}){let plan;const before=M.clone(D());try{plan=P.receive(D(),text);}catch(e){c.D=before;if(fresh||paste)c.toast('计划读不懂：'+e.message);return false;}
- if(!plan){if(fresh||paste)c.toast('已经是这份计划了');return false;}c.write(true);c.toast('收到今日计划：'+plan.title);if(c.u.route==='home'||c.u.modal==='mxPlanPaste'){c.u.modal=null;c.render();}return true;}
+ if(!plan){if(fresh||paste)c.toast('已经是这份计划了');return false;}c.write(true);c.toast('收到今日计划：'+plan.title);if((c.u.route==='home'&&!c.u.modal&&!window.MeowPicker?.isOpen())||(paste&&c.u.modal==='mxPlanPaste')){c.u.modal=null;c.render();}return true;}
 
 function dialog(){const m=u().modal;
  if(m==='mxMerge')return {title:'合并到哪个动作？',body:mergeList(u().settingsExercise)};

@@ -8,7 +8,30 @@ const status=(g,p)=>g.archived?'已归档':p.attained?(p.late?'逾期达成':'�
 const basis=g=>window.MeowModel.kindName(g.kind)+(g.variant?' · '+g.variant:' · 未标记握法');
 const tabs=active=>`<div class="mf-goal-tabs" aria-label="目标与奖励"><button data-goal-tab="strength" aria-pressed="${active==='strength'}">${I('flag',16)}力量目标</button><button data-goal-tab="habit" aria-pressed="${active==='habit'}">${I('cat',16)}猫窝与徽章</button></div>`;
 function card(state,g){const p=G.progress(state,g);return `<button class="mf-strength-card ${p.attained?'is-complete':''}" data-goal-detail="${E(g.id)}"><span class="mf-strength-top"><span class="mf-strength-icon t-chest">${window.MeowArt.S('trophy',34)}</span><span class="mf-strength-name"><strong>${E(g.title)}</strong><small>${E(g.muscle)} · ${E(state.catalog.find(e=>e.id===g.exerciseIds[0])?.name)}</small></span><span class="mf-strength-status">${status(g,p)}</span></span><span class="mf-strength-numbers"><strong>${num(p.best?.weight)}<small> / ${num(g.targetWeight)} kg</small></strong><span>单组 ≥ ${g.targetReps} 次</span></span><span class="mf-progress"><span style="width:${p.percent??0}%"></span></span><span class="mf-strength-foot"><span>${p.attained?'突破日 '+p.attained.date:p.daysLeft<0?'截止 '+g.deadline:'截止 '+g.deadline+' · '+p.daysLeft+' 天'}</span><span>${p.percent===null?'等你记下第一组':num(p.percent)+'%'} ${I('chevron-right',14)}</span></span></button>`;}
-function list(state,u){const all=state.goals||[],visible=all.filter(g=>g.archived===Boolean(u.goalArchived)),done=all.filter(g=>!g.archived&&G.progress(state,g).attained).length;return `${tabs('strength')}<p class="mf-overline">给努力一个想去的地方</p><h1 class="mf-greeting">向下一次突破</h1><div class="mf-strength-hero"><div><span class="mf-goal-kicker">${I('sparkles',12)}猫咪见证你的进步</span><h2>从今天的一组<br>走到新的里程碑</h2><p>${all.length?'设好动作与期限，<br>训练记录会自动连上目标。':'比如：杠铃卧推<br>明年 1 月底前 100 kg × 1<br>训练记录会自动连上目标。'}</p></div><img src="cat.webp" alt="陪你突破的运动猫咪"><button class="mf-primary" data-action="newGoal">${I('plus',18)}开启力量目标</button></div>${all.length?`<div class="mf-goal-overview"><span><strong>${all.filter(g=>!g.archived&&!G.progress(state,g).attained).length}</strong> 个追踪目标</span><span><strong>${done}</strong> 个力量突破 ${I('award',17)}</span></div><div class="mf-section-head"><h3>${u.goalArchived?'归档目标':'我的目标计划'}</h3><button class="mf-text-button" data-action="toggleGoalArchive">${u.goalArchived?'回到当前目标':'查看归档'}${I('chevron-right',13)}</button></div><div class="mf-goal-list">${visible.map(g=>card(state,g)).join('')||`<div class="mf-goal-empty"><span class="mf-strength-icon">${I('flag',28)}</span><h3>${u.goalArchived?'还没有归档目标':'想突破的重量，写在这里'}</h3><p>${u.goalArchived?'完成或调整方向后，可以将目标归档。':'例如：胸 · 杠铃卧推<br>明年1月底完成 100 kg × 1 次'}</p>${u.goalArchived?'':''}</div>`}</div>`:''}`;}
+function list(state,u){
+ const all=state.goals||[];
+ if(!all.length)return tabs('strength')+`
+  <section class="mf-strength-hero">
+   <div><span class="mf-goal-kicker">${I('flag',14)}力量目标</span>
+    <h2>想突破哪个<br>动作？</h2><p>选好动作、重量和次数，<br>每次记组都会更新进度。</p>
+   </div><img src="cat.webp" alt="陪你突破的运动猫咪">
+   <button class="mf-primary" data-action="newGoal">${I('plus',18)}开启力量目标</button>
+  </section>
+  <div class="mf-report-panel goal-guide">
+   <span>${window.MeowArt.S('flag',32)}<span><b>设定目标</b><small>例如，杠铃卧推 60 kg × 5 次</small></span></span>
+   <span>${window.MeowArt.S('chart',32)}<span><b>查看阶段进度</b><small>用已有记录确定起点，按截止日期划分阶段。</small></span></span>
+   <span>${window.MeowArt.S('trophy',32)}<span><b>解锁突破</b><small>同一握法和重量方式下，单组实际成绩达标，奖励 20 份猫粮。</small></span></span>
+  </div>`;
+ const active=all.filter(g=>!g.archived),done=active.filter(g=>G.progress(state,g).attained).length;
+ const visible=all.filter(g=>!!g.archived===u.goalArchived);
+ return tabs('strength')+`
+  <div class="dash-title"><h1>力量目标</h1><button class="dash-link" data-action="newGoal">${I('plus',16)}新目标</button></div>
+  <div class="mf-goal-overview"><span><strong>${active.length-done}</strong> 个追踪中</span><span><strong>${done}</strong> 个已达成 ${I('award',17)}</span></div>
+  <div class="mf-section-head"><h3>${u.goalArchived?'归档目标':'我的目标'}</h3>
+   <button class="mf-text-button" data-action="toggleGoalArchive">${u.goalArchived?'回到当前目标':'查看归档'}${I('chevron-right',13)}</button>
+  </div>
+  <div class="mf-goal-list">${visible.map(g=>card(state,g)).join('')||`<div class="mf-goal-empty">${u.goalArchived?'还没有归档目标':'还没有正在追踪的目标'}</div>`}</div>`;
+}
 function shortcut(state){const g=(state.goals||[]).find(g=>!g.archived&&!G.progress(state,g).attained);return g?`<div class="mf-section-head"><h3>正在追踪的突破</h3><button class="mf-text-button" data-route="goal">全部目标${I('chevron-right',13)}</button></div>${card(state,g)}`:`<button class="mf-goal-shortcut" data-route="goal"><span class="mf-strength-icon t-chest">${window.MeowArt.S('flag',34)}</span><span><strong>你的下一个力量突破</strong><small>设一个目标，让训练自动追踪</small></span>${I('chevron-right',16)}</button>`;}
 function chart(g,p){
  const points=p.points,first=points[0]?.date||g.startDate,last=[g.deadline,points.at(-1)?.date||g.startDate].sort().at(-1),start=[first,g.startDate].sort()[0];

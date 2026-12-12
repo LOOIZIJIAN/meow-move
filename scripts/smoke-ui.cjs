@@ -1,0 +1,157 @@
+// Optional local check. Requires Playwright Core and its matching Chromium browser.
+// Set PLAYWRIGHT_CORE to a local module path if playwright-core isn't on Node's module path.
+const assert = require('node:assert/strict');
+const { resolve } = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+
+const app = pathToFileURL(resolve(__dirname, '../app/src/main/assets/index.html')).href;
+
+async function workout(browser, width, height) {
+  const context = await browser.newContext({
+    viewport: { width, height }, isMobile: true, hasTouch: true,
+    locale: 'zh-CN', timezoneId: 'Asia/Kuala_Lumpur', reducedMotion: 'reduce'
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.setDefaultTimeout(4000);
+  const find = selector => page.locator(selector);
+  const tap = selector => find(selector).tap();
+  const action = name => tap(`[data-action="${name}"]`);
+  const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('meow-move')) || window.MeowSeed);
+  async function check(screen) {
+    assert.deepEqual(errors, [], screen);
+    const actual = await page.evaluate(() => document.documentElement.scrollWidth);
+    assert.ok(actual <= width, `${screen} overflows: ${actual}px on a ${width}px viewport`);
+  }
+
+  await page.goto(app);
+  await page.evaluate(() => document.fonts.ready);
+  await check('Home');
+  assert.equal(await find('[data-journal-date]').count(), 7);
+  await tap('[data-journal-date][aria-current=date]');
+  assert.equal(await find('[data-journal-day][aria-current=date][aria-pressed=true]').count(), 1);
+  await check('Calendar');
+  await find('header [data-action=home]').tap();
+
+  await action('weeklyGoal');
+  await tap('[data-weekly="4"]');
+  assert.equal((await state()).preferences.weeklyGoal, 4);
+  await action('start');
+  await check('Library');
+  assert.equal((await state()).active, null);
+  const exercises = ['杠铃卧推', '哑铃卧推'];
+  for (const name of exercises) {
+    await page.getByRole('dialog').getByRole('button', { name, exact: true }).tap();
+  }
+  assert.equal(await find('[data-library-pick][aria-pressed=true]').count(), 2);
+  assert.equal((await state()).active, null);
+  await action('libraryAdd');
+  const { catalog, active } = await state();
+  assert.deepEqual(active.exercises.map(e => catalog.find(c => c.id === e.exerciseId).name), exercises);
+  await check('Session');
+
+  await tap('[data-step="weight:2.5"]');
+  await tap('[data-step="weight:2.5"]');
+  const stepped = (await state()).active.draft;
+  assert.equal(Number(stepped.weight), 5);
+  assert.equal(stepped.reps, '');
+  for (const key of '52.5') await tap(`[data-key="${key}"]`);
+  await tap('[data-pad-field=reps]');
+  for (const key of '10') await tap(`[data-key="${key}"]`);
+  const before = await state();
+  await action('complete');
+  const saved = await state();
+  const [set] = saved.active.exercises[0].sets;
+  assert.deepEqual([set.weight, set.reps, saved.restTimer.status], [52.5, 10, 'running']);
+  await check('Saved set');
+  await action('undoSet');
+  const undone = await state();
+  assert.deepEqual(undone.active, before.active);
+  assert.equal(undone.restTimer.status, before.restTimer.status);
+
+  await action('complete');
+  await find('[data-action=finish]').first().tap();
+  await find('#finish-note').fill('动作很稳');
+  await action('confirmFinish');
+  const finished = await state();
+  assert.equal(finished.active, null);
+  assert.equal(finished.sessions.length, 1);
+  assert.equal(finished.sessions[0].exercises.length, 1);
+  assert.equal(finished.sessions[0].exercises[0].sets.length, 1);
+  assert.match(await find('.rc-card').innerText(), /训练已保存/);
+  await check('Recap');
+  await action('recapTemplate');
+  assert.equal(await find('[data-tfield=sets]').inputValue(), '1');
+  assert.equal(await find('[data-tfield=minReps]').inputValue(), '10');
+  assert.equal((await state()).templates.length, 0);
+  await check('Template draft');
+
+  await page.reload();
+  await action('history');
+  await tap('[data-journal=list]');
+  const query = find('[data-journal-query]');
+  for (const [text, count] of [['哑铃卧推', 0], ['杠铃卧推', 1], ['动作很稳', 1]]) {
+    await query.fill(text);
+    assert.equal(await find('[data-detail]').count(), count, text);
+  }
+  await tap('[data-detail]');
+  assert.match(await find('.mf-detail').innerText(), /52\.5/);
+  await action('detailBack');
+  assert.equal(await query.inputValue(), '动作很稳');
+  await check('History');
+
+  await tap('[data-route=trend]');
+  await tap('[data-period="30"]');
+  await tap('[data-progress-detail]');
+  await action('detailBack');
+  assert.equal(await find('[data-period="30"]').getAttribute('aria-pressed'), 'true');
+  await check('Trend');
+
+  await tap('[data-route=home]');
+  await action('library');
+  await find('[data-search]').fill('杠铃深蹲');
+  await tap('.mf-ex-tile');
+  await find('[role=dialog] [data-action=newExercise]').tap();
+  await find('#new-name').fill('测试新动作');
+  await page.evaluate(() => window.nativeEvent({ type: 'plan', fresh: false,
+    text: JSON.stringify({ items: [{ exercise: '杠铃卧推', sets: 4, reps: 10, rest: 90 }] })
+  }));
+  assert.equal(await find('#new-name').inputValue(), '测试新动作');
+  await action('closeModal');
+  assert.equal(await find('.picked-items button').count(), 1);
+  await action('libraryAdd');
+  assert.deepEqual((await state()).active.muscles, ['腿']);
+  await find('[data-action=abandon]').first().tap();
+  await action('confirmAbandon');
+
+  await tap('[data-route=templates]');
+  await tap('[data-template-preset=three]');
+  await find('[data-template-start]').first().tap();
+  const template = (await state()).active.exercises[0].plan;
+  assert.ok(template.enabled);
+  await tap('.mx-hero [data-exercise-settings]');
+  await tap('#settings-favorite');
+  await action('saveExerciseSettings');
+  const edited = await state();
+  assert.deepEqual(edited.active.exercises[0].plan, template);
+  assert.ok(edited.exerciseSettings[edited.active.currentExerciseId].favorite);
+  await check('Template workout');
+  await page.reload();
+  await find('[data-action=finish]').first().waitFor();
+  assert.deepEqual((await state()).active.exercises[0].plan, template);
+  await check('Resume');
+  await context.close();
+  console.log(`UI smoke passed at ${width}×${height}`);
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    await workout(browser, 390, 844);
+    await workout(browser, 320, 680);
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

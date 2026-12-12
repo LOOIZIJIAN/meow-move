@@ -2,12 +2,27 @@
 
 [![Android](https://github.com/LOOIZIJIAN/meow-move/actions/workflows/android.yml/badge.svg)](https://github.com/LOOIZIJIAN/meow-move/actions/workflows/android.yml)
 
-一款猫咪陪伴的 Android 健身训练日志。奶油色卡片、立体按钮与运动猫咪，让训练时记录每一组更轻松。
+一款猫咪陪伴的 Android 健身训练日志。选好动作再开始计时，练完可以回看每一组，比较上次成绩，把常用组合存成模板。日常记录离线可用。
 
-<img src="docs/screenshot.png" alt="喵练首页：猫咪、训练记录与部位选择" width="300">
-<img src="docs/rest-timer.png" alt="组间休息计时器：倒计时、暂停、时长选择与提醒" width="300">
-<img src="docs/goals.png" alt="力量目标：自动追踪实际成绩与阶段里程碑，使用虚构演示训练" width="300">
-<img src="docs/dropdown.png" alt="奶油色动作选择面板，展示虚构的演示训练" width="300">
+## 3.0.0 训练日历与练后小结
+
+以下界面使用虚构的演示记录。首次安装仍从空日志开始。
+
+<img src="docs/v3/overview.jpg" alt="首页的本周进度和训练分化" width="235">
+<img src="docs/v3/multi.jpg" alt="按选择顺序加入多个训练动作" width="235">
+<img src="docs/v3/session.jpg" alt="记组、休息和撤销" width="235">
+
+<img src="docs/v3/month.jpg" alt="按日期、部位或关键词查找训练" width="235">
+<img src="docs/v3/progress.jpg" alt="动作进步曲线与历史对比" width="235">
+<img src="docs/v3/done.jpg" alt="训练小结与个人纪录" width="235">
+
+- **首页**显示本周已完成的训练次数。点数字可调整每周目标，点日期可查当天记录，点猫粮可进入猫窝。
+- **开练**时从三分化、五分化或自选部位开始。点「开始训练」后可以按顺序多选动作，确认后才创建训练。直接从动作库开始会按所选动作确定部位。
+- **记组**时键盘上方可以暂停、继续、延长或跳过休息。输重量时保持选中重量栏，点次数栏再输入次数。误点完成后可撤销最近一组，恢复当时的输入和超级组进度。撤销只保存在当前页面进程里，开始修改下一组或重新打开应用后，可点已记组的铅笔修改。
+- **训练小结**显示时长、动作、组数和目标进度，并按相同动作、握法和重量方式对比历史成绩。可以复用动作顺序，或生成可编辑的模板草稿。
+- **训练历史**支持月历、按日查看、按部位和关键词筛选。「全部」可跨月搜索，按日期范围筛选。
+- **趋势**优先显示最近有可比较成绩的动作，支持近 30 天、近 90 天和自选日期。点曲线或左右箭头切换记录，再点日期进入详情。时间筛选用于动作进步和部位分布，其余统计各自标明周期。
+- **我的**将日志导出、导入、完整 JSON 备份放在顶部。自动备份、AI 今日计划、训练提醒和数据恢复各自展开设置。原有数据格式不变。
 
 ## 2.2.0 界面打磨
 
@@ -124,9 +139,11 @@ GitHub Actions 自动运行模型测试、Android 构建与 lint，并提供 `me
 
 正式签名配置在被 Git 忽略的 `signing/` 目录中：`meow-move.jks` 与 `signing.properties`，后者包含 `storePassword`、`keyPassword`，别名为 `meow-move`。配置完成后运行 `./gradlew :app:assembleRelease`。未配置时 Release 构建也会使用开发签名。签名材料应保留在本机备份中。
 
+可选的界面测试在独立浏览器环境中使用虚构记录，覆盖窄屏和常规手机尺寸。安装了 Playwright Core 及其匹配的 Chromium 后，运行 `node scripts/smoke-ui.cjs`。也可用 `PLAYWRIGHT_CORE` 指定本机模块路径。此依赖仅用于测试。
+
 ## 自动备份与恢复
 
-1. 打开「我的 → 设置自动备份」。
+1. 打开「我的 → 自动备份 → 设置自动备份」。
 2. 在系统文件选择器的侧栏选择自己的 Google Drive 账号和文件夹。
 3. 保存 `meow-move-backup.json`，授予持续写入权限。
 
@@ -140,7 +157,7 @@ App 会更新这个文件，手机上的 Google Drive 文件提供者负责云�
 
 ## 力量目标
 
-打开底部「目标 → 开启力量目标」。例如：胸、杠铃卧推、总重量、100 kg、单组至少 1 次，截止 2027-01-31。目标以实际记录达成；90 kg × 10 次不会按估算最大力量判为 100 kg 已完成。
+打开底部「目标 → 力量目标」，首次点击「开启力量目标」，之后点击「新目标」。例如：胸、杠铃卧推、总重量、100 kg、单组至少 1 次，截止 2027-01-31。目标以实际记录达成；90 kg × 10 次不会按估算最大力量判为 100 kg 已完成。
 
 所有同部位训练自动关联作训练背景。力量进度只使用关联动作名称、相同重量方式和握法、明确 kg 单位、足够次数的普通组；其他器械、未注明单位、左右不同次数或递减组保留在日志中。旧记录的名称不同，可以手动选择同一动作的其他名称。
 
@@ -177,6 +194,10 @@ App 会更新这个文件，手机上的 Google Drive 文件提供者负责云�
 | `app/src/main/assets/training.js` / `training-ui.js` | 模板、快捷记录、组类型、动作目标、分析、猫窝与界面 |
 | `app/src/main/assets/timer.js` | 独立计时状态、暂停恢复与截止时间计算 |
 | `app/src/main/assets/app.js` | 界面、输入与训练流程 |
+| `dashboard.js` / `sunny.css` / `sunrise.svg` | 首页周进度、动作排序和 3.0 视觉样式 |
+| `journal.js` / `journal.css` | 训练日历、关键词与部位筛选、分页 |
+| `recap.js` / `recap.css` / `undo.js` | 训练小结、成绩对比、模板草稿与最近一组撤销 |
+| `trends.js` | 时间范围、动作趋势与交互曲线 |
 | `Store.java` | 本机 SQLite 事务与恢复快照 |
 | `Backup.java` / `BackupJob.java` | 文件写入与后台重试 |
 | `MainActivity.java` | 本地 WebView、文件选择器与原生桥 |
