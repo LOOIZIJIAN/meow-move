@@ -32,10 +32,17 @@ function tidyBody(){const t=X.tidy(D());u().mxTidy=t;if(!t.count)return '<p clas
  ${sec('可能拼错',t.spelling,(x,i)=>row(x.name,'→ '+x.to,'改名','spelling:'+i))}`;}
 
 // Editing a saved workout. Typed values live in u.mxSession so removing an exercise does not lose them.
-function sessionDraft(s){const t=M.timing(s);return {id:s.id,date:s.date,start:t?.start||'',end:t?.end||'',title:s.title,muscles:[...s.muscles]};}
+function sessionDraft(s){
+ if(!s.exercises.length&&s.cardio?.length)return {id:s.id,date:s.date,title:s.title,muscles:[]};
+ const t=M.timing(s);return {id:s.id,date:s.date,start:t?.start||'',end:t?.end||'',title:s.title,muscles:[...s.muscles]};}
 function readSession(){const d=u().mxSession,v=id=>c.root.querySelector('#mx-'+id)?.value;if(!d)return d;for(const k of ['date','start','end','title']){const x=v(k);if(x!==undefined)d[k]=x;}const m=pressed('[data-mx-sess-muscle]');if(c.root.querySelector('[data-mx-sess-muscle]'))d.muscles=m.map(b=>b.dataset.mxSessMuscle);return d;}
 function sessionBody(){const d=u().mxSession,s=D().sessions.find(x=>x.id===d?.id);if(!s)return '';const t=M.timing(s),sets=s.exercises.reduce((n,e)=>n+e.sets.length,0);
- return `<label class="mf-field">日期<input id="mx-date" type="date" value="${E(d.date)}"></label><div class="mf-date-grid"><label class="mf-field">开始<input id="mx-start" type="time" value="${E(d.start)}"></label><label class="mf-field">结束<input id="mx-end" type="time" value="${E(d.end)}"></label></div>${t?.minutes>180?`<p class="mf-small mx-warn">现在记的是 ${t.minutes} 分钟，可能当时忘了点完成。改成最后一组的时间就好。</p>`:''}<label class="mf-field">标题<input id="mx-title" type="text" maxlength="100" value="${E(d.title)}"></label><span class="mx-label">部位</span><div class="mf-filter-list mx-chips">${M.MUSCLES.map(m=>`<button type="button" data-mx-sess-muscle="${m}" aria-pressed="${d.muscles.includes(m)}">${m}</button>`).join('')}</div><span class="mx-label">动作 · ${s.exercises.length} 个 · ${sets} 组</span>${s.exercises.map(e=>`<div class="mx-fix"><span class="mf-tile ${tint(cat(e.exerciseId)?.muscle)}">${S(ART.exercise(D(),cat(e.exerciseId)),24)}</span><span class="mx-copy"><b>${E(cat(e.exerciseId)?.name)}</b><small>${e.sets.length} 组</small></span><button type="button" class="mx-act is-soft" data-mx-sess-remove="${E(e.exerciseId)}" ${s.exercises.length<2?'disabled':''}>移除</button></div>`).join('')}<button class="mf-primary mf-primary-full" type="button" data-mx="saveSession">保存</button><button class="mx-danger" type="button" data-mx="deleteSessionAsk">${I('trash-2',16)}删除这次训练</button><p class="mf-small">删除前会自动存一个本机备份版本，可以在 我的 → 历史备份版本 找回。</p>`;}
+ if(!s.exercises.length&&s.cardio?.length)return `<label class="mf-field">日期<input id="mx-date" type="date" value="${E(d.date)}" max="${M.day()}"></label>
+   <label class="mf-field">标题<input id="mx-title" type="text" maxlength="100" value="${E(d.title)}"></label>
+   <p class="mf-small">点训练详情中的有氧项目，可修改运动时长和距离。</p>
+   <button class="mf-primary mf-primary-full" data-mx="saveSession">保存</button>
+   <button class="mx-danger" data-mx="deleteSessionAsk">${I('trash-2',16)}删除这次训练</button>`;
+ return `<label class="mf-field">日期<input id="mx-date" type="date" value="${E(d.date)}"></label><div class="mf-date-grid"><label class="mf-field">开始<input id="mx-start" type="time" value="${E(d.start)}"></label><label class="mf-field">结束<input id="mx-end" type="time" value="${E(d.end)}"></label></div>${t?.minutes>180?`<p class="mf-small mx-warn">现在记的是 ${t.minutes} 分钟，可能当时忘了点完成。改成最后一组的时间就好。</p>`:''}<label class="mf-field">标题<input id="mx-title" type="text" maxlength="100" value="${E(d.title)}"></label><span class="mx-label">部位</span><div class="mf-filter-list mx-chips">${M.MUSCLES.map(m=>`<button type="button" data-mx-sess-muscle="${m}" aria-pressed="${d.muscles.includes(m)}">${m}</button>`).join('')}</div><span class="mx-label">动作 · ${s.exercises.length} 个 · ${sets} 组</span>${s.exercises.map(e=>`<div class="mx-fix"><span class="mf-tile ${tint(cat(e.exerciseId)?.muscle)}">${S(ART.exercise(D(),cat(e.exerciseId)),24)}</span><span class="mx-copy"><b>${E(cat(e.exerciseId)?.name)}</b><small>${e.sets.length} 组</small></span><button type="button" class="mx-act is-soft" data-mx-sess-remove="${E(e.exerciseId)}" ${s.exercises.length<2&&!s.cardio?.length?'disabled':''}>移除</button></div>`).join('')}<button class="mf-primary mf-primary-full" type="button" data-mx="saveSession">保存</button><button class="mx-danger" type="button" data-mx="deleteSessionAsk">${I('trash-2',16)}删除这次训练</button><p class="mf-small">删除前会自动存一个本机备份版本，可以在 我的 → 历史备份版本 找回。</p>`;}
 
 // Today's plan.
 const GUIDE=`# 给 AI 的说明：帮我排喵练的今日计划
@@ -78,7 +85,7 @@ function dialog(){const m=u().modal;
  if(m==='mxRemoveExercise'){const a=cat(u().settingsExercise);return {title:'删除动作？',body:`<p>「${E(a?.name)}」从没记录过，删掉后不会出现在动作库里。</p><button class="mx-danger" type="button" data-mx="removeExerciseConfirm">${I('trash-2',16)}删除</button>`};}
  if(m==='mxTidy')return {title:'动作整理',body:tidyBody()};
  if(m==='mxSession')return {title:'编辑这次训练',body:sessionBody()};
- if(m==='mxSessionDelete'){const s=D().sessions.find(x=>x.id===u().mxSession?.id);return {title:'删除这次训练？',body:`<p>${E(s?.date)} · ${E(s?.title)}，${s?.exercises.reduce((n,e)=>n+e.sets.length,0)} 组会从历史、趋势和目标里移除。删除前自动存一个本机备份版本。</p><button class="mx-danger" type="button" data-mx="deleteSession">${I('trash-2',16)}确认删除</button>`};}
+ if(m==='mxSessionDelete'){const s=D().sessions.find(x=>x.id===u().mxSession?.id);return {title:'删除这次训练？',body:`<p>${E(s?.date)} · ${E(s?.title)}，共 ${[s?.exercises.length?s.exercises.reduce((n,e)=>n+e.sets.length,0)+' 组力量':'',s?.cardio?.length?s.cardio.length+' 段有氧':''].filter(Boolean).join('和')}。删除后会从历史、趋势和目标里移除。删除前自动存一个本机备份版本。</p><button class="mx-danger" type="button" data-mx="deleteSession">${I('trash-2',16)}确认删除</button>`};}
  if(m==='mxPlanPaste')return {title:'粘贴今日计划',body:`<p class="mf-small">把 AI 给你的计划 JSON 整段粘贴进来。</p><textarea class="mf-note-input mx-paste" id="mx-paste" rows="9" placeholder='{"title":"拉 · 背和二头","items":[…]}'></textarea><button class="mf-primary mf-primary-full" type="button" data-mx="planPasteSave">读取计划</button>`};
  return null;}
 
@@ -93,7 +100,7 @@ function act(name){const s=u();
  if(name==='unusedAll'){s.mxUnusedAll=true;c.render();return;}
  if(name==='unusedArchive'){const list=s.mxTidy?.unused||[];if(list.length&&run(()=>list.forEach(x=>X.archive(D(),x.id)))){c.render();c.toast(`${list.length} 个动作已归档，随时可以在动作设置里恢复`);}return;}
  if(name==='editSession'){s.mxSession=sessionDraft(D().sessions.find(x=>x.id===s.detail));s.modal='mxSession';c.render();return;}
- if(name==='saveSession'){const d=readSession();try{const test=M.clone(D());X.editSession(test,d.id,d);M.validate(test);}catch(e){c.error(e.message);return;}if(run(()=>X.editSession(D(),d.id,d))){s.modal=null;c.render();c.toast('训练已更新');}return;}
+ if(name==='saveSession'){const d=readSession();if(!d.muscles.length&&d.date>M.day()){c.error('请选择今天或之前的日期');return;}try{const test=M.clone(D());X.editSession(test,d.id,d);M.validate(test);}catch(e){c.error(e.message);return;}if(run(()=>X.editSession(D(),d.id,d))){s.modal=null;c.render();c.toast('训练已更新');}return;}
  if(name==='deleteSessionAsk'){readSession();s.modal='mxSessionDelete';c.render();return;}
  if(name==='deleteSession'){if(run(()=>X.removeSession(D(),s.mxSession.id))){s.modal=null;s.mxSession=null;c.route('history');c.toast('这次训练已删除，备份版本里还能找回');}return;}
  if(name==='planStart'){const a=P.today(D());if(a&&run(()=>P.start(D(),a.plan))){s.padField=null;s.padFresh=true;c.route('session');}return;}
@@ -119,7 +126,10 @@ function click(b){const d=b.dataset;
   window.MeowFeel?.haptic?.('tick');return true;}
  if(d.mxInto){u().mxInto=d.mxInto;u().modal='mxMergeConfirm';c.render();return true;}
  if(d.mxTidy){tidyAct(d.mxTidy);return true;}
- if(d.mxSessRemove){readSession();const eid=d.mxSessRemove,name=cat(eid)?.name;if(run(()=>X.removeSessionExercise(D(),u().mxSession.id,eid))){c.render();c.toast(`已移除「${name}」`);}return true;}
+ if(d.mxSessRemove){readSession();const eid=d.mxSessRemove,name=cat(eid)?.name;if(run(()=>X.removeSessionExercise(D(),u().mxSession.id,eid))){const current=D().sessions.find(s=>s.id===u().mxSession.id);if(!current.exercises.length){
+   const draft=u().mxSession;
+   u().mxSession={...sessionDraft(current),date:draft.date,title:draft.title===draft.muscles.join('＋')+'训练'?current.title:draft.title};
+  }c.render();c.toast(`已移除「${name}」`);}return true;}
  if(d.mx){act(d.mx);return true;}
  return false;}
 function input(t){if(t.hasAttribute('data-mx-search')){u().mxSearch=t.value;const pos=t.selectionStart;c.render();const n=c.root.querySelector('[data-mx-search]');n?.focus();try{n?.setSelectionRange(pos,pos);}catch(e){}return true;}return false;}

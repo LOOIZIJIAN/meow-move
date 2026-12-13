@@ -55,7 +55,7 @@ const balance=state=>(state.pet?.ledger||[]).reduce((n,t)=>n+t.amount,0);
 const owned=(state,item)=>(state.pet?.ledger||[]).some(t=>t.item===item&&t.amount<0);
 function credit(state,key,amount,label,date,item=null){const p=pet(state);if(p.ledger.some(t=>t.id===key))return false;p.ledger.push({id:key,amount,label,date,createdAt:Date.now(),...(item?{item}:{})});return true;}
 function reward(state,today=day()){
- const list=[...state.sessions].filter(s=>s.date<=today&&s.exercises.some(e=>e.sets.length)).sort((a,b)=>a.date.localeCompare(b.date)),weeks=new Map(),records=new Map();let earned=0;
+ const list=[...state.sessions].filter(s=>s.date<=today&&(s.cardio?.length||s.exercises.some(e=>e.sets.length))).sort((a,b)=>a.date.localeCompare(b.date)),weeks=new Map(),records=new Map();let earned=0;
  for(const s of list){if(credit(state,'training:'+s.id,10,'完成训练',s.date))earned+=10;const w=week(s.date);weeks.set(w,(weeks.get(w)||0)+1);let broken=false;
   const sessionRecords=new Map();for(const e of s.exercises)for(const x of e.sets.filter(comparable)){const key=[e.exerciseId,x.kind,x.variant||''].join('|'),old=records.get(key),current=sessionRecords.get(key);if(old&&(x.kind!=='body'&&x.weight>old.weight||x.reps>old.reps))broken=true;sessionRecords.set(key,{weight:Math.max(current?.weight??old?.weight??0,x.weight??0),reps:Math.max(current?.reps??old?.reps??0,x.reps)});}for(const [key,value] of sessionRecords)records.set(key,value);
   if(broken&&credit(state,'pr:'+s.id,5,'刷新个人记录',s.date))earned+=5;

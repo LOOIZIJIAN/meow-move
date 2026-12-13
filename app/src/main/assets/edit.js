@@ -39,11 +39,23 @@ const at=(date,minutes)=>new Date(`${date}T${String(Math.floor(minutes/60)).padS
 function editSession(state,sid,{date,start,end,title,muscles}={},now=Date.now()){const s=state.sessions.find(x=>x.id===sid);if(!s)throw Error('没有这次训练');const next=clone(s);
  if(date!==undefined){if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||M().day(new Date(date+'T12:00:00'))!==date)throw Error('日期无效');next.date=date;}
  if(title!==undefined){const t=String(title).trim();if(!t||t.length>100)throw Error('标题需要 1–100 个字');next.title=t;}
- if(muscles!==undefined){if(!Array.isArray(muscles)||!muscles.length||!muscles.every(m=>M().MUSCLES.includes(m)))throw Error('至少选一个部位');next.muscles=[...new Set(muscles)];}
+ if(muscles!==undefined){if(!Array.isArray(muscles)||(!muscles.length&&(s.exercises.length||!s.cardio?.length))||!muscles.every(m=>M().MUSCLES.includes(m)))throw Error('至少选一个部位');next.muscles=[...new Set(muscles)];}
  if(start!==undefined||end!==undefined){const t=M().timing(s),a=hm(start??t?.start),b=end===''||end==null&&!t?.end?null:hm(end??t.end);next.startedAt=at(next.date,a);next.endedAt=b===null?null:at(next.date,b)+(b<a?86400000:0);if(next.endedAt!==null&&next.endedAt-next.startedAt>12*3600000)throw Error('一次训练最长 12 小时');}
  else if(date!==undefined&&Number.isFinite(s.startedAt)){const shift=new Date(date+'T12:00:00')-new Date(s.date+'T12:00:00');next.startedAt+=shift;if(Number.isFinite(next.endedAt))next.endedAt+=shift;}
  next.modifiedAt=now;Object.assign(s,next);return s;}
-function removeSessionExercise(state,sid,eid,now=Date.now()){const s=state.sessions.find(x=>x.id===sid);if(!s)throw Error('没有这次训练');if(s.exercises.length<2)throw Error('这是最后一个动作；要删就删除整次训练');s.exercises=s.exercises.filter(e=>e.exerciseId!==eid);s.modifiedAt=now;return s;}
+function removeSessionExercise(state,sid,eid,now=Date.now()){
+ const s=state.sessions.find(x=>x.id===sid);
+ if(!s)throw Error('没有这次训练');
+ const remaining=s.exercises.filter(e=>e.exerciseId!==eid);
+ if(!remaining.length&&!s.cardio?.length)throw Error('这是最后一个动作；要删就删除整次训练');
+ s.exercises=remaining;
+ if(!remaining.length){
+  if(s.title===s.muscles.join('＋')+'训练')s.title='有氧训练';
+  s.muscles=[];
+ }
+ s.modifiedAt=now;
+ return s;
+}
 function removeSession(state,sid,now=Date.now()){const s=state.sessions.find(x=>x.id===sid);if(!s)throw Error('没有这次训练');state.sessions=state.sessions.filter(x=>x!==s);removed(state).sessions[sid]=now;return s;}
 
 // Suggestions only; nothing changes until the person taps one.

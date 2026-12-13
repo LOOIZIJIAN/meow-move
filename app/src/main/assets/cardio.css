@@ -1,0 +1,97 @@
+/* Cardio shares the warm paper and type of the lifting log, with sea green controls. */
+#meow-app {
+  --aero: #176653;
+  --aero-fill: #dcf4ea;
+}
+#meow-app .aero-start-row {
+  display: grid;
+  grid-template-columns: minmax(0,1.7fr) minmax(0,1fr);
+  gap: 10px;
+  margin-top: 15px;
+}
+#meow-product #meow-app .aero-start-row .dash-start { margin: 0; padding-inline: 4px }
+#meow-product #meow-app .aero-start {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 55px; border-radius: 17px; font-size: 16px; font-weight: 900;
+  color: var(--aero); background: var(--aero-fill); box-shadow: 0 3px 0 #addfcf;
+}
+#meow-app .aero-start small { display: block; font-size: 11px; font-weight: 750 }
+#meow-app .aero-form { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; padding-bottom: 4px }
+#meow-app .aero-choices { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px }
+#meow-app .aero-choices button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 62px; padding: 4px 0; gap: 5px; font-weight: 800; font-size: 13px;
+  border-radius: 15px; background: var(--well); color: var(--ink);
+}
+#meow-app .aero-choices svg { color: var(--aero) }
+#meow-app .aero-choices [aria-pressed=true] { background: var(--aero); color: white }
+#meow-app .aero-choices [aria-pressed=true] svg { color: white }
+#meow-app .aero-time { background: var(--aero-fill); border-radius: 20px; padding: 11px 13px 12px; color: var(--aero) }
+#meow-app .aero-time-head, #meow-app .aero-date, #meow-app .aero-list>div, #meow-app .aero-trend h3 {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;
+}
+#meow-app .aero-time-head, #meow-app .aero-time p { font-size: 12px; font-weight: 700 }
+#meow-app .aero-time-head strong { font-size: 14px; font-weight: 900 }
+#meow-app .aero-time-head button { min-height: 40px; font-size: 13px; color: inherit }
+#meow-app .aero-time p { margin: 6px 0 0; color: inherit }
+#meow-app .aero-controls, #meow-app .aero-presets, #meow-app .aero-numbers {
+  display: flex; gap: 8px; align-items: center; min-width: 0;
+}
+#meow-app .aero-controls, #meow-app .aero-presets { margin-top: 9px }
+#meow-app .aero-controls label { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; font-size: 13px; font-weight: 800 }
+#meow-app .aero-form input {
+  min-width: 0; width: 100%; padding: 9px 10px; min-height: 45px; border-radius: 13px; border: 0;
+  color: var(--ink); font-family: inherit; font-size: 16px; font-weight: 800; background: var(--well);
+}
+#meow-app .aero-form input::placeholder { color: #8c8278; font-weight: 600 }
+#meow-app .aero-controls input { text-align: center; padding: 5px 1px; font-size: 24px; font-weight: 900; background: white }
+#meow-app .aero-controls b { font-size: 39px; font-weight: 900; flex: 1; font-variant-numeric: tabular-nums }
+#meow-app .aero-controls button {
+  display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 80px;
+  min-height: 45px; border-radius: 13px; font-size: 14px; background: var(--aero); color: white; font-weight: 800;
+}
+#meow-app .aero-presets button { flex: 1; font-size: 13px; font-weight: 850; color: var(--aero); background: #ffffffb3; min-height: 38px; padding: 0; border-radius: 12px }
+#meow-app .aero-presets button:active { background: white }
+#meow-app .aero-input { display: grid; flex: 1; gap: 5px; min-width: 0; font-size: 12px; font-weight: 800 }
+#meow-app .aero-rate { text-align: center; font-size: 15px; font-weight: 850; color: var(--aero) }
+#meow-app .aero-date { font-size: 13px; font-weight: 800 }
+#meow-app .aero-date input { width: auto; max-width: 72%; font-size: 14px }
+#meow-app .aero-form .mf-primary { margin: 0 }
+#meow-app .aero-list { margin: 12px 0 }
+#meow-app .aero-list h3, #meow-product #meow-app .aero-add { display: flex; gap: 5px; align-items: center; color: var(--aero); margin: 0; font-size: 15px }
+#meow-product #meow-app .aero-add { padding: 0 12px; justify-content: center; font-weight: 850; font-size: 13px; border-radius: 14px; background: var(--aero-fill); min-height: 42px }
+#meow-product #meow-app .aero-list>.aero-add { width: 100% }
+#meow-product #meow-app .aero-row { display: flex; width: 100%; text-align: left; gap: 10px; align-items: center; background: white; border: 1px solid var(--line); border-radius: 17px; padding: 12px; margin-top: 8px; font-size: 15px }
+#meow-app .aero-row>span:first-child { display: grid; place-items: center; width: 40px; height: 40px; color: var(--aero); background: var(--aero-fill); border-radius: 14px }
+#meow-app .aero-row>span+span { flex: 1; min-width: 0; overflow-wrap: anywhere }
+#meow-app .aero-row small { display: block; font-size: 13px; color: var(--muted); line-height: 1.65; font-weight: 700 }
+#meow-app .aero-row>svg { flex: none; color: var(--aero) }
+#meow-app .aero-trend h3 { justify-content: flex-start }
+#meow-app .aero-trend h3 svg { color: var(--aero) }
+#meow-app .aero-trend h3 small { color: var(--muted); font-weight: 700; font-size: 12px; margin-left: auto }
+#meow-app .aero-totals { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; padding: 13px 10px; background: var(--aero-fill); color: var(--aero); border-radius: 16px }
+#meow-app .aero-totals span { flex: auto; text-align: center; font-size: 12px; font-weight: 750 }
+#meow-app .aero-totals b { display: block; margin-top: 4px; font-size: 16px; font-weight: 900 }
+#meow-app .aero-bar { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; font-weight: 800 }
+#meow-app .aero-bar span { min-width: 72px }
+#meow-app .aero-bar>i { flex: 1; height: 8px; border-radius: 8px; background: var(--well) }
+#meow-app .aero-bar>i>i { display: block; height: 100%; border-radius: inherit; background: #47aa8d }
+#meow-app .rc-stats.has-cardio b { font-size: clamp(16px,5.2vw,22px) }
+@media(max-width:360px) {
+  #meow-product #meow-app .aero-start { gap: 4px; font-size: 14px }
+  #meow-app .aero-form { gap: 9px }
+  #meow-app .aero-input, #meow-app .aero-presets button, #meow-app .aero-choices button { font-size: 12px }
+  #meow-app .aero-numbers { gap: 5px }
+  #meow-app .aero-controls b { font-size: 32px }
+  #meow-app .aero-input input { padding-inline: 6px }
+  #meow-app .aero-controls input { font-size: 20px }
+  #meow-app .aero-choices button { min-height: 56px }
+}
+@media(max-height:730px) {
+  #meow-product #meow-app .mf-dialog[data-modal=cardio] { padding-block: 10px 12px }
+  #meow-product #meow-app .mf-dialog[data-modal=cardio] .mf-dialog-head { margin-bottom: 7px }
+  #meow-app .aero-form { gap: 8px }
+  #meow-app .aero-time { padding: 8px 11px }
+  #meow-app .aero-controls, #meow-app .aero-presets { margin-top: 6px }
+  #meow-app .aero-note { display: flex; align-items: center; white-space: nowrap; gap: 9px }
+}

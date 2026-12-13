@@ -123,7 +123,8 @@ function repeat(D,s){
 
 function view({D,s,E,I,S,cat,justFinished}){
   const {timing,count,sets,working,untyped,weekly,comparisons,records}=summary(D,s);
-  const time=timing?(timing.end?`${timing.start} – ${timing.end}`:`${timing.start} 开始 · 未记录结束`):'未记录时间';
+  const cardio=M.Cardio.total(s.cardio||[]);
+  const time=!count&&cardio.count?'有氧训练 · '+s.date:timing?(timing.end?`${timing.start} – ${timing.end}`:`${timing.start} 开始 · 未记录结束`):'未记录时间';
   const actions=[];
   if(count&&count<=50)actions.push(`<button data-action="recapTemplate">${I('copy-plus',17)}存为模板</button>`);
   if(count&&!D.active)actions.push(`<button data-action="recapRepeat">${I('repeat-2',17)}再练这套动作</button>`);
@@ -143,10 +144,10 @@ function view({D,s,E,I,S,cat,justFinished}){
       </div>
       ${justFinished?'<img class="rc-cat" src="cat.webp" alt="">':S('notebook',42)}
     </div>
-    <div class="rc-stats">
-      ${stat(timing?.minutes==null?'—':timing.minutes||'&lt;1','分钟')}
-      ${stat(count,'动作')}${stat(sets,'总组数')}
-      ${untyped===sets?'':stat(working,'正式组')}
+    <div class="rc-stats${cardio.count?' has-cardio':''}">
+      ${count||!cardio.count?stat(timing?.minutes==null?'—':timing.minutes||'&lt;1',cardio.count?'计时分钟':'分钟')+stat(count,'动作')+stat(sets,'总组数'):''}
+      ${cardio.count?stat(M.Cardio.clock(cardio.seconds),'有氧时长'):untyped===sets?'':stat(working,'正式组')}
+      ${!count&&cardio.count?stat(cardio.count,'有氧段数')+(cardio.distances?stat(cardio.meters/1000,'公里'):'')+(cardio.calories?stat(cardio.kcal,'千卡'):''):''}
     </div>
     ${weekly?`<div class="rc-week">
       <span>${weekly.done>=weekly.goal?'本周目标达成':'本周目标'}</span>
@@ -159,7 +160,7 @@ function view({D,s,E,I,S,cat,justFinished}){
       </summary>
       ${comparisons.map(comparison).join('')}
     </details>`:''}
-    ${!count?'<div class="rc-empty">没有保存的训练组</div>':''}
+    ${!count&&!cardio.count?'<div class="rc-empty">没有保存的训练组</div>':''}
     ${actions.length?`<div class="rc-actions">${actions.join('')}</div>`:''}
   </section>`;
 }

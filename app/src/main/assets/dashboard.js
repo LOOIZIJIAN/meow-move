@@ -59,6 +59,13 @@ function weeklyCard({D,I}){
   </section>`;
 }
 
+function cardioButton(D,I){
+  const target=(D.cardioTimer||!D.active)?'new':'active',clock=(target==='new'?D:D.active).cardioTimer;
+  const week=M.Cardio.summary(D.sessions,M.weekStart(),M.day());
+  return `<button class="aero-start" data-cardio-open="${target}">
+    ${I('activity',22)}<span>${clock?'有氧计时':target==='new'?'记有氧':'加有氧'}
+    ${clock?`<small data-cardio-clock="${target}"></small>`:week.seconds?`<small>本周 ${Math.floor(week.seconds/60)||'&lt;1'} 分钟</small>`:''}</span></button>`;
+}
 function planSelector({D,u,E,I,S,tint}){
   const {split,muscles}=D.preferences,plans=M.SPLITS[split];
   const chosen=plans.findIndex(p=>p.muscles.join()===muscles.join());
@@ -67,9 +74,9 @@ function planSelector({D,u,E,I,S,tint}){
   if(start){
     const n=start.exercises.reduce((sum,e)=>sum+e.sets.length,0);
     return `<section class="resume-card">
-      <div><span>${I('activity',16)} 训练中</span><small>${n} 组已记录</small></div>
+      <div><span>${I('activity',16)} 训练中</span><small>${n} 组${start.cardio?.length?' · 有氧 '+M.Cardio.duration(M.Cardio.total(start.cardio).seconds):''}已记录</small></div>
       <h2>${E(M.label(start))}</h2>
-      <button class="mf-primary dash-start" data-action="start">${I('play',18)}继续训练</button>
+      <div class="aero-start-row"><button class="mf-primary dash-start" data-action="start">${I('play',18)}继续训练</button>${cardioButton(D,I)}</div>
     </section>`;
   }
   const tiles=plans.map((p,i)=>`<button class="pick-plan ${tint(p.muscles[0])}" data-plan="${i}" aria-pressed="${chosen===i}">
@@ -83,7 +90,7 @@ function planSelector({D,u,E,I,S,tint}){
       <div class="dash-modes" aria-label="训练分化">${[['three','三分化'],['five','五分化'],['custom','自选']].map(([v,label])=>`<button data-split="${v}" aria-pressed="${(custom?'custom':split)===v}">${label}</button>`).join('')}</div>
     </div>
     ${custom?`<div class="dash-custom">${M.MUSCLES.map(m=>`<button class="${tint(m)}" data-muscle="${m}" aria-pressed="${muscles.includes(m)}">${muscles.includes(m)?I('check',14):''}${m}</button>`).join('')}</div>`:`<div class="dash-cards is-${split}">${tiles}</div>`}
-    <button class="mf-primary dash-start" data-action="start" ${muscles.length?'':'disabled'}>${I('play',18)}${muscles.length?'开始训练':'请选择训练部位'}</button>
+    <div class="aero-start-row"><button class="mf-primary dash-start" data-action="start" ${muscles.length?'':'disabled'}>${I('play',18)}${muscles.length?'开始训练':'请选择部位'}</button>${cardioButton(D,I)}</div>
   </section>`;
 }
 

@@ -25,10 +25,12 @@ function calendar(month) {
 }
 
 function matches(session, catalog, muscle, terms, norm) {
-  if (muscle && !session.muscles.includes(muscle) &&
+  if (muscle === '有氧' && !session.cardio?.length) return false;
+  if (muscle && muscle !== '有氧' && !session.muscles.includes(muscle) &&
       !session.exercises.some(e => catalog.get(e.exerciseId)?.muscle === muscle)) return false;
   if (!terms.length) return true;
   const fields = [session.title, session.note, session.date, ...session.muscles];
+  for (const x of session.cardio || []) fields.push('有氧', model.Cardio.name(x), x.note);
   for (const e of session.exercises) {
     const item = catalog.get(e.exerciseId);
     fields.push(item?.name, item?.muscle, e.note);
@@ -89,7 +91,11 @@ function card({ M, E, tint, catalog }, session) {
   const names = session.exercises.map(e => catalog.get(e.exerciseId)?.name).filter(Boolean);
   const duration = time?.minutes != null ? time.minutes + ' 分钟' : '';
   const hours = time ? time.start + (time.end ? '–' + time.end : ' 开始') : '';
-  const meta = [hours, duration, sets + ' 组'].filter(Boolean).join(' · ');
+  const cardio = M.Cardio.total(session.cardio || []);
+  if (cardio.count) names.unshift(...new Set(session.cardio.map(M.Cardio.name)));
+  const meta = [hours, sets && duration, sets && sets + ' 组',
+    cardio.count && '有氧 ' + M.Cardio.duration(cardio.seconds),
+    !sets && cardio.meters && M.Cardio.distance(cardio.meters)].filter(Boolean).join(' · ');
   return `<button class="mj-row" data-detail="${E(session.id)}">
     <span class="mj-stamp ${tint(session.muscles[0])}">${Number(session.date.slice(8))}
       <span>周${weekdays[dateAtNoon(session.date).getDay()]}</span>
@@ -124,6 +130,7 @@ function results(ctx) {
   const selected = !u.journalList && u.journalDay;
   const rows = filter(sessions, catalog, u, M.norm);
   const { counts, sets } = summarize(rows);
+  const aerobic = M.Cardio.summary(rows);
   const visible = selected ? rows.filter(s => s.date === selected) : rows;
   const limit = u.journalLimit || pageSize;
   const title = selected ? Number(selected.slice(5, 7)) + ' 月 ' + Number(selected.slice(8)) + ' 日' : '本月记录';
@@ -137,7 +144,7 @@ function results(ctx) {
   return `<section class="mj-overview">
     ${u.journalList ? '' : monthView(month, selected, M.day(), counts)}
     <div class="mj-totals" role="status">
-      <span><b>${counts.size}</b>天</span><span><b>${rows.length}</b>次训练</span><span><b>${sets}</b>组</span>
+      <span><b>${counts.size}</b>天</span><span><b>${rows.length}</b>次训练</span>${!sets && aerobic.count ? `<span><b>${Math.floor(aerobic.seconds/60)||'&lt;1'}</b>有氧分钟</span>` : `<span><b>${sets}</b>组</span>`}
     </div>
   </section>
   ${u.journalList ? '' : `<div class="mj-section"><h2>${title} <span>· ${visible.length} 次</span></h2>
@@ -175,7 +182,7 @@ function view({ D, u, M, E, I, tint, sortedSessions, dates }) {
       </button>
     </div>
     <div class="mj-muscles" id="mj-muscles" role="group" aria-label="训练部位" ${u.journalFilters ? '' : 'hidden'}>
-      ${['', ...M.MUSCLES].map(m => `<button data-journal-muscle="${m}" aria-pressed="${m === (filterBy || '')}">${m || '全部'}</button>`).join('')}
+      ${['', '有氧', ...M.MUSCLES].map(m => `<button data-journal-muscle="${m}" aria-pressed="${m === (filterBy || '')}">${m || '全部'}</button>`).join('')}
     </div>
     ${mode ? dates() : ''}
     <div data-journal-results>${refreshResults()}</div>

@@ -48,8 +48,9 @@ function view({D,u,I,S,E,tint,cat,dates,TU,sortedSessions,weekCounts,dateLabel})
   const {from,to}=u.trendRange;
   const filtered=M.series(D,u.trendExercise,choice.kind,choice.variant,metric)
     .filter(p=>p.date<=M.day()&&(!from||p.date>=from)&&(!to||p.date<=to));
-  const st=M.stats({catalog:D.catalog,sessions},from||'',to||'9999-12-31');
-  const quick=`<div class="trend-period" role="group" aria-label="动作进步与部位分布的日期范围">
+  const lifting=sessions.filter(s=>s.exercises.length);
+  const st=M.stats({catalog:D.catalog,sessions:lifting},from||'',to||'9999-12-31');
+  const quick=`<div class="trend-period" role="group" aria-label="训练表现与有氧的日期范围">
     ${[['0','全部'],['30','近 30 天'],['90','近 90 天'],['custom','自选']].map(([v,l])=>`<button data-period="${v}" aria-pressed="${u.period===v}">${l}</button>`).join('')}
    </div>${u.period==='custom'?dates():''}`;
   const chart=ids.length?`<div class="mf-trend-pick"><span class="mf-tile ${tint(cat(u.trendExercise)?.muscle)}">${S(global.MeowArt.exercise(D,cat(u.trendExercise)),32)}</span>
@@ -61,13 +62,14 @@ function view({D,u,I,S,E,tint,cat,dates,TU,sortedSessions,weekCounts,dateLabel})
   const weeks=weekCounts(),top=Math.max(...weeks.map(v=>v.n),1);
   const distribution=Object.entries(st.muscles).sort((a,b)=>b[1]-a[1]);
   return summary+quick+(from&&to&&from>to?'<p role="alert" class="mf-dialog-error">开始日期不能晚于结束日期。</p>':`
-    <section class="mf-report-panel trend-chart"><h3>动作进步${TU.info('每次训练取单组最高值。只比较相同动作、重量方式和握法的正式组与旧记录的普通组。')}</h3>${chart}</section>
-    <section class="mf-report-panel"><h3>训练部位分布</h3><div class="mf-small">${st.sessions} 次训练 · ${st.sets} 组</div>
+    ${global.MeowCardioUI.trend(sessions,from,to,I)}
+    ${lifting.length?`<section class="mf-report-panel trend-chart"><h3>动作进步${TU.info('每次训练取单组最高值。只比较相同动作、重量方式和握法的正式组与旧记录的普通组。')}</h3>${chart}</section>
+    <section class="mf-report-panel"><h3>训练部位分布</h3><div class="mf-small">${st.sessions} 次力量训练 · ${st.sets} 组</div>
     ${distribution.map(([m,n])=>`<div class="mf-breakdown"><span class="mf-tile ${tint(m)}">${S(global.MeowArt.GROUP[global.MeowArt.color(m)],24)}</span>
-      <span class="mf-breakdown-label">${m}</span><span class="mf-breakdown-track"><span class="is-bar ${tint(m)}" style="width:${100*n/Math.max(distribution[0][1],1)}%"></span></span><span>${n} 组</span></div>`).join('')}</section>`)+`
+      <span class="mf-breakdown-label">${m}</span><span class="mf-breakdown-track"><span class="is-bar ${tint(m)}" style="width:${100*n/Math.max(distribution[0][1],1)}%"></span></span><span>${n} 组</span></div>`).join('')}</section>`:''}`)+`
     <section class="mf-report-panel"><h3>最近 8 周的训练次数${TU.info('每列从周一开始，本周统计到今天。')}</h3><div class="mx-cols">
     ${weeks.map((v,i)=>`<div class="mx-col${i===weeks.length-1?' is-now':''}"><b>${v.n||''}</b><span style="height:${Math.max(4,v.n/top*86)}px"></span><small>${i===weeks.length-1?'本周':dateLabel(v.from)}</small></div>`).join('')}
-    </div></section>`+TU.analytics(D,u.trendExercise,choice);
+    </div></section>`+(lifting.length?TU.analytics(D,u.trendExercise,choice):'');
 }
 
 function plot(points,unit,u,E,I){
