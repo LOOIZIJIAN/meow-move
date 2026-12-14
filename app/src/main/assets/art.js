@@ -11,5 +11,10 @@ const tint=muscle=>'t-'+color(muscle);
 function exercise(state,e){if(!e)return 'dumbbell';const eq=global.MeowTraining?.equipment(state,e);return EQUIPMENT[eq]||GROUP[color(e.muscle)];}
 // Sticker for a set of muscles (a plan or a workout): the first muscle decides.
 const group=muscles=>GROUP[color((muscles||[])[0])]||'dumbbell';
-global.MeowArt={S,tint,color,exercise,group,GROUP};
-})(window);
+// Existing logs have no theme preference. Keep the fallback out of the stored data.
+const theme=state=>state.preferences.theme==='sunny'?'sunny':'mint';
+const mascot=state=>theme(state)==='mint'?'mint-cat.webp':'cat.webp';
+const art={S,tint,color,exercise,group,GROUP,theme,mascot};
+if(typeof module!=='undefined'&&module.exports)module.exports=art;
+else global.MeowArt=art;
+})(typeof window!=='undefined'?window:globalThis);

@@ -29,6 +29,8 @@ async function workout(browser, width, height) {
   await page.goto(app);
   await page.evaluate(() => document.fonts.ready);
   await check('Home');
+  assert.equal(await find('body').getAttribute('data-theme'), 'mint');
+  assert.equal(await find('.mf-hero-cat').getAttribute('src'), 'mint-cat.webp');
   assert.equal(await find('[data-journal-date]').count(), 7);
   await tap('[data-journal-date][aria-current=date]');
   assert.equal(await find('[data-journal-day][aria-current=date][aria-pressed=true]').count(), 1);
@@ -157,6 +159,23 @@ async function workout(browser, width, height) {
   await check('Template draft');
 
   await page.reload();
+  const savedSessions = (await state()).sessions;
+  for (const theme of ['sunny', 'mint']) {
+    await tap('[data-route=profile]');
+    const palette = '[data-pref-group=palette]';
+    await tap(palette + ' summary');
+    const option = `[data-theme-choice=${theme}]`;
+    await tap(option);
+    assert.equal(await find(option).getAttribute('aria-pressed'), 'true');
+    assert.equal(await find(palette).evaluate(group => group.open), true);
+    await check('Theme selector · ' + theme);
+    await page.reload();
+    assert.equal(await find('body').getAttribute('data-theme'), theme);
+    assert.equal(await find('.mf-hero-cat').getAttribute('src'), theme === 'mint' ? 'mint-cat.webp' : 'cat.webp');
+    assert.deepEqual((await state()).sessions, savedSessions);
+    assert.equal((await state()).preferences.weeklyGoal, 4);
+    await check('Home · ' + theme);
+  }
   await action('history');
   await tap('[data-journal=list]');
   const query = find('[data-journal-query]');
@@ -210,6 +229,37 @@ async function workout(browser, width, height) {
   await find('[data-action=finish]').first().waitFor();
   assert.deepEqual((await state()).active.exercises[0].plan, template);
   await check('Resume');
+  await find('[data-action=abandon]').first().tap();
+  await action('confirmAbandon');
+
+  // Correct a legacy bodyweight workout and verify the next session's defaults.
+  await action('library');
+  await find('[data-search]').fill('双杠臂屈伸');
+  await find('[data-library-pick]').first().tap();
+  await action('libraryAdd');
+  await tap('[data-key="8"]');
+  await action('complete');
+  await action('complete');
+  await find('[data-action=finish]').first().tap();
+  await action('confirmFinish');
+  await tap('[data-edit-index="0"]');
+  await tap('#edit-kind + button');
+  await tap('[data-picker-value=assisted]');
+  await find('#edit-weight').fill('22.5');
+  assert.equal(await find('#edit-peers').isChecked(), false);
+  await tap('#edit-peers');
+  await check('Assistance correction');
+  await action('saveEdit');
+  const corrected = (await state()).sessions.at(-1).exercises[0].sets;
+  assert.deepEqual(corrected.map(s => [s.kind, s.weight, s.reps]),
+    [['assisted', 22.5, 8], ['assisted', 22.5, 8]]);
+  await action('recapRepeat');
+  assert.equal((await state()).active.draft.kind, 'assisted');
+  await tap('[data-kind=weighted]');
+  assert.equal((await state()).active.draft.weight, '');
+  await tap('[data-kind=assisted]');
+  assert.equal(Number((await state()).active.draft.weight), 22.5);
+  await check('Assisted dips');
   await context.close();
   console.log(`UI smoke passed at ${width}×${height}`);
 }

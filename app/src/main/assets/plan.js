@@ -1,11 +1,12 @@
 (function(global){
 'use strict';
+const L=typeof module!=='undefined'&&module.exports?require('./load.js'):global.MeowLoad;
 // Today's plan written by an AI assistant into meow-move-plan.json (or pasted). It becomes a normal
 // templated workout: each item is the entry's prescription plus an optional target weight. When the
 // workout ends the result is kept on the session, so the next backup carries the completion back.
 const node=typeof module!=='undefined'&&module.exports;
 const M=()=>node?require('./model.js'):global.MeowModel,T=()=>node?require('./training.js'):global.MeowTraining;
-const KINDS=['recorded','total','side','body'];
+const KINDS=L.kinds;
 const int=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi;
 function reps(v){if(Number.isInteger(v))return [v,v];const m=/^\s*(\d{1,4})\s*(?:[-–~至到]\s*(\d{1,4}))?\s*$/.exec(String(v??''));if(!m)return null;const a=Number(m[1]),b=Number(m[2]||m[1]);return a>=1&&a<=b&&b<=1000?[a,b]:null;}
 function find(state,name){const n=M().norm(name),k=s=>M().norm(s).replace(/[\s\-_·]/g,'');return state.catalog.find(e=>M().norm(e.name)===n)||state.catalog.find(e=>k(e.name)===k(name))||null;}
@@ -19,7 +20,8 @@ function parse(text,state){let v;try{v=typeof text==='string'?JSON.parse(text.re
   const sets=Number(x.sets??3);if(!int(sets,1,30))throw Error(name+' 的组数要在 1–30');const r=reps(x.reps??10);if(!r)throw Error(name+' 的次数写成 8 或 "8-10"');
   const weight=x.weight==null||x.weight===''?null:Number(x.weight);if(weight!==null&&!(Number.isFinite(weight)&&weight>=0&&weight<=5000))throw Error(name+' 的重量无效');
   const restSec=Number(x.rest??x.restSec??(hit?T().settings(state,hit.id).restSec:120));if(!int(restSec,0,3600))throw Error(name+' 的休息秒数无效');
-  const kind=x.kind??hit?.defaultKind??'recorded';if(!KINDS.includes(kind))throw Error(name+' 的 kind 只能是 '+KINDS.join('/'));
+  const kind=x.kind??hit?.defaultKind??'recorded';if(L.special(kind)&&weight!==null&&!L.valid(kind,weight))throw Error(name+' 的辅助或负重必须大于 0 kg');
+  if(!KINDS.includes(kind))throw Error(name+' 的 kind 只能是 '+KINDS.join('/'));
   const key=hit?.id||M().norm(name);if(seen.has(key))throw Error(name+' 在计划里出现了两次');seen.add(key);
   return {name:hit?.name||name,exerciseId:hit?.id||null,muscle,sets,minReps:r[0],maxReps:r[1],weight,restSec,kind,note:String(x.note||'').slice(0,200)};});
  const muscles=[...new Set(items.map(x=>x.muscle))];
@@ -31,10 +33,15 @@ function start(state,plan,now=Date.now()){if(state.active)throw Error('请先完
   else{const e=state.catalog.find(e=>e.id===eid);if(e.archived)e.archived=false;}
   return {exerciseId:eid,enabled:true,sets:x.sets,minReps:x.minReps,maxReps:x.maxReps,increment:2.5,kind:x.kind,variant:'',restSec:x.restSec,group:'',weight:x.weight};});
  T().applyTemplate(state,{name:plan.title,muscles:plan.muscles,entries,id:plan.id},M());delete state.active.templateId;
- state.active.plan={id:plan.id,title:plan.title,date:plan.date,by:plan.by,note:plan.note,items:entries.map((e,i)=>({exerciseId:e.exerciseId,name:plan.items[i].name,sets:e.sets,minReps:e.minReps,maxReps:e.maxReps,weight:e.weight}))};
+ state.active.plan={id:plan.id,title:plan.title,date:plan.date,by:plan.by,note:plan.note,items:entries.map((e,i)=>({exerciseId:e.exerciseId,name:plan.items[i].name,sets:e.sets,minReps:e.minReps,maxReps:e.maxReps,weight:e.weight,kind:e.kind}))};
  state.aiPlan={...(state.aiPlan||{}),plan,status:'started',sessionId:state.active.id,changedAt:now};return state.active;}
 // Done = non-warm-up sets; a set counts fully when it reaches the planned minimum reps.
-function result(session){const p=session.plan;if(!p)return null;let target=0,got=0;const items=p.items.map(x=>{const sets=(session.exercises.find(e=>e.exerciseId===x.exerciseId)?.sets||[]).filter(s=>s.type!=='warmup'),full=sets.filter(s=>s.complex||s.reps==null||s.reps>=x.minReps).length;
+function result(session){const p=session.plan;if(!p)return null;let target=0,got=0;const items=p.items.map(x=>{const sets=(session.exercises.find(e=>e.exerciseId===x.exerciseId)?.sets||[]).filter(s=>s.type!=='warmup'&&(!x.kind||L.matchesMode(s,x)));
+  const full=sets.filter(s=>{
+   if(L.special(x.kind))return !s.complex&&s.reps>=x.minReps&&
+     (x.weight==null||(x.kind==='assisted'?s.weight<=x.weight:s.weight>=x.weight));
+   return s.complex||s.reps==null||s.reps>=x.minReps;
+  }).length;
   target+=x.sets;got+=Math.min(x.sets,full)+Math.min(Math.max(0,x.sets-full),sets.length-full)*0.5;
   const status=!sets.length?'skipped':full>=x.sets?'done':'partial';return {exerciseId:x.exerciseId,name:x.name,planned:x.sets,done:sets.length,full,status};});
  const extra=session.exercises.filter(e=>!p.items.some(x=>x.exerciseId===e.exerciseId)).map(e=>({exerciseId:e.exerciseId,done:e.sets.length}));

@@ -1,5 +1,6 @@
 (function(global){
 'use strict';
+const L=typeof module!=='undefined'&&module.exports?require('./load.js'):global.MeowLoad;
 const node=typeof module!=='undefined'&&module.exports;
 const M=node?require('./model.js'):global.MeowModel,T=node?require('./training.js'):global.MeowTraining;
 
@@ -34,7 +35,7 @@ function view({D,u,I,S,E,tint,cat,dates,TU,sortedSessions,weekCounts,dateLabel})
     <span>${S('calendar',38)}<span>本周训练<strong>${week}<small> / ${goal} 次</small></strong></span></span>
    </section>`;
   if(!sessions.length)return summary+`<section class="mf-report-panel trend-intro">
-    <img src="cat.webp" alt=""><h2>还没有训练记录</h2>
+    <img src="${global.MeowArt.mascot(D)}" alt=""><h2>还没有训练记录</h2>
     <p>完成一次训练，就能在这里看到训练频率、部位分布和动作成绩。</p>
     <button class="mf-primary mf-primary-full" data-action="${D.active?'start':'home'}">${I('dumbbell',19)}${D.active?'继续训练':'去选训练'}</button>
     <button data-action="import">${I('file-input',16)}导入已有记录</button>
@@ -46,7 +47,10 @@ function view({D,u,I,S,E,tint,cat,dates,TU,sortedSessions,weekCounts,dateLabel})
   const choice=choices[u.trendChoice]||{kind:'recorded',variant:''};
   const metric=choice.kind==='body'?'reps':u.metric;
   const {from,to}=u.trendRange;
-  const filtered=M.series(D,u.trendExercise,choice.kind,choice.variant,metric)
+  const special=L.special(choice.kind),assisted=choice.kind==='assisted';
+  const weights=special?M.loads(sessions,u.trendExercise,choice.kind,choice.variant):[];
+  const load=weights.includes(u.trendLoad)?u.trendLoad:weights[0];
+  const filtered=M.series(D,u.trendExercise,choice.kind,choice.variant,metric,load)
     .filter(p=>p.date<=M.day()&&(!from||p.date>=from)&&(!to||p.date<=to));
   const lifting=sessions.filter(s=>s.exercises.length);
   const st=M.stats({catalog:D.catalog,sessions:lifting},from||'',to||'9999-12-31');
@@ -56,29 +60,31 @@ function view({D,u,I,S,E,tint,cat,dates,TU,sortedSessions,weekCounts,dateLabel})
   const chart=ids.length?`<div class="mf-trend-pick"><span class="mf-tile ${tint(cat(u.trendExercise)?.muscle)}">${S(global.MeowArt.exercise(D,cat(u.trendExercise)),32)}</span>
      <label class="mf-field mx-nolabel"><select data-trend-exercise aria-label="动作">${ids.map(id=>`<option value="${E(id)}" ${id===u.trendExercise?'selected':''}>${E(cat(id)?.name)}</option>`).join('')}</select></label></div>
      <select class="mf-select" data-trend-choice aria-label="重量方式和握法">${choices.map((v,i)=>`<option value="${i}" ${i===u.trendChoice?'selected':''}>${M.kindName(v.kind)}${v.variant?' · '+E(v.variant):''}</option>`).join('')}</select>
-     <div class="mf-type-row"><button data-metric="weight" aria-pressed="${metric==='weight'}" ${choice.kind==='body'?'disabled':''}>最高工作重量</button><button data-metric="reps" aria-pressed="${metric==='reps'}">单组最多次数</button></div>
-     ${filtered.length?plot(filtered,metric==='reps'?'次':'kg',u,E,I):'<p class="mf-small">所选时间内没有这个动作的可比较记录。</p>'}`
+     <div class="mf-type-row"><button data-metric="weight" aria-pressed="${metric==='weight'}" ${choice.kind==='body'?'disabled':''}>${special?L.metric(choice.kind):'最高工作重量'}</button><button data-metric="reps" aria-pressed="${metric==='reps'}">${special?'同重量次数':'单组最多次数'}</button></div>
+     ${special&&metric==='reps'?`<select class="mf-select" data-trend-load aria-label="比较相同重量的次数">${weights.map(w=>`<option value="${w}" ${load===w?'selected':''}>${L.prefix(choice.kind)}${w} kg</option>`).join('')}</select>`:''}
+     ${assisted?'<div class="load-tip">辅助越少，器械帮得越少。次数只比较相同辅助重量。</div>':''}
+     ${filtered.length?plot(filtered,metric==='reps'?'次':'kg',u,E,I,assisted&&metric==='weight'):'<p class="mf-small">所选时间内没有这个动作的可比较记录。</p>'}`
      :'<p class="mf-small">还没有可比较的成绩。记录正式组的重量和次数，或自重动作的次数，就可以查看曲线。</p>';
   const weeks=weekCounts(),top=Math.max(...weeks.map(v=>v.n),1);
   const distribution=Object.entries(st.muscles).sort((a,b)=>b[1]-a[1]);
   return summary+quick+(from&&to&&from>to?'<p role="alert" class="mf-dialog-error">开始日期不能晚于结束日期。</p>':`
     ${global.MeowCardioUI.trend(sessions,from,to,I)}
-    ${lifting.length?`<section class="mf-report-panel trend-chart"><h3>动作进步${TU.info('每次训练取单组最高值。只比较相同动作、重量方式和握法的正式组与旧记录的普通组。')}</h3>${chart}</section>
+    ${lifting.length?`<section class="mf-report-panel trend-chart"><h3>动作进步${TU.info('每次训练取单组最佳值，辅助重量取最小值。只比较相同动作、重量方式和握法的正式组与旧记录的普通组。')}</h3>${chart}</section>
     <section class="mf-report-panel"><h3>训练部位分布</h3><div class="mf-small">${st.sessions} 次力量训练 · ${st.sets} 组</div>
     ${distribution.map(([m,n])=>`<div class="mf-breakdown"><span class="mf-tile ${tint(m)}">${S(global.MeowArt.GROUP[global.MeowArt.color(m)],24)}</span>
       <span class="mf-breakdown-label">${m}</span><span class="mf-breakdown-track"><span class="is-bar ${tint(m)}" style="width:${100*n/Math.max(distribution[0][1],1)}%"></span></span><span>${n} 组</span></div>`).join('')}</section>`:''}`)+`
     <section class="mf-report-panel"><h3>最近 8 周的训练次数${TU.info('每列从周一开始，本周统计到今天。')}</h3><div class="mx-cols">
     ${weeks.map((v,i)=>`<div class="mx-col${i===weeks.length-1?' is-now':''}"><b>${v.n||''}</b><span style="height:${Math.max(4,v.n/top*86)}px"></span><small>${i===weeks.length-1?'本周':dateLabel(v.from)}</small></div>`).join('')}
-    </div></section>`+(lifting.length?TU.analytics(D,u.trendExercise,choice):'');
+    </div></section>`+(lifting.length?TU.analytics(D,u.trendExercise,choice,metric==='reps'?load:null):'');
 }
 
-function plot(points,unit,u,E,I){
+function plot(points,unit,u,E,I,assisted=false){
   const end=points.length-1,index=u.point==null?end:Math.min(u.point,end);
   const current=points[index],previous=points[index-1];
   const delta=previous?Number((current.value-previous.value).toFixed(2)):null;
   return `<div class="trend-reading">
-    <span><strong>${current.value}</strong> ${unit}</span>
-    <small>${delta===null?'首次记录':delta===0?'与上次持平':'比上次 '+(delta>0?'+':'')+delta+' '+unit}</small>
+    <span><strong>${current.value}</strong> ${unit}${current.reps?' × '+current.reps+' 次':''}</span>
+    <small>${delta===null?'首次记录':delta===0?'与上次持平':assisted?(delta<0?'辅助减少 ':'辅助增加 ')+Math.abs(delta)+' kg':'比上次 '+(delta>0?'+':'')+delta+' '+unit}</small>
    </div>
    ${end?`<svg class="mf-chart" role="img" aria-label="训练趋势，共 ${points.length} 条记录，点选查看成绩" data-points="${E(JSON.stringify(points))}" data-selected="${index}"></svg>`:''}
    <div class="trend-step">

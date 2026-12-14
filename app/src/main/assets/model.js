@@ -1,5 +1,6 @@
 (function(global){
 'use strict';
+const L=typeof module!=='undefined'&&module.exports?require('./load.js'):global.MeowLoad;
 const Timer=typeof module!=='undefined'&&module.exports?require('./timer.js'):global.MeowTimer;
 const Goals=typeof module!=='undefined'&&module.exports?require('./goals.js'):global.MeowGoals;
 const Training=typeof module!=='undefined'&&module.exports?require('./training.js'):global.MeowTraining;
@@ -18,12 +19,14 @@ function blank(){return {app:'meow-move',schema:1,catalog:[],sessions:[],sources
 function parseSet(raw){
  const line=raw.replace(/^\d+[.、)]\s*/,'').replace(/，/g,',').trim();
  const kg=line.match(/(\d+(?:\.\d+)?)\s*kg/i),num=line.match(/(\d+(?:\.\d+)?)\s*(?:\([^)]*\))?\s*\*/);
- const body=/自重/.test(line),reps=line.match(/\*\s*(\d+)/),rest=line.match(/(\d+(?:\.\d+)?)\s*\.?\s*min/i);
+ const explicit=kg&&/^(?:器械)?辅助\s*\d/i.test(line)?'assisted':
+  kg&&/^(?:自重\s*\+?\s*)?(?:额外)?负重\s*\+?\s*\d/i.test(line)?'weighted':null;
+ const body=!explicit&&/自重/.test(line),reps=line.match(/\*\s*(\d+)/),rest=line.match(/(\d+(?:\.\d+)?)\s*\.?\s*min/i);
  const right=line.match(/right\s*\*\s*(\d+)/i),left=line.match(/left\s*\*\s*(\d+)/i);
- const complex=Boolean(right||left||/\+/.test(line.replace(/\([^)]*\)/g,'')));
+ const complex=Boolean(right||left||/\+/.test((explicit==='weighted'?line.slice(kg.index):line).replace(/\([^)]*\)/g,'')));
  const notes=[...line.matchAll(/[（(]([^）)]*)[）)]/g)].map(m=>m[1]);
  const trailing=line.split(',').slice(1).join(',').replace(/\d+(?:\.\d+)?\s*\.?\s*min/i,'').replace(/[（(][^）)]*[）)]/g,'').trim();if(trailing)notes.push(trailing);
- return {id:id(),weight:body?null:kg?Number(kg[1]):num?Number(num[1]):null,unit:body?null:kg?'kg':null,kind:body?'body':/单边/.test(line)?'side':/杠铃\s*\d+\s*kg\s*\+/.test(line)?'total':'recorded',reps:complex?null:reps?Number(reps[1]):null,restSec:rest?Math.round(Number(rest[1])*60):null,feeling:'',note:notes.join('；'),variant:line.match(/^(反手|正手)/)?.[1]||'',complex,sideReps:right||left?{right:right?Number(right[1]):null,left:left?Number(left[1]):null}:null,raw};
+ return {id:id(),weight:body?null:kg?Number(kg[1]):num?Number(num[1]):null,unit:body?null:kg?'kg':null,kind:explicit||(body?'body':/单边/.test(line)?'side':/杠铃\s*\d+\s*kg\s*\+/.test(line)?'total':'recorded'),reps:complex?null:reps?Number(reps[1]):null,restSec:rest?Math.round(Number(rest[1])*60):null,feeling:'',note:notes.join('；'),variant:line.match(/^(反手|正手)/)?.[1]||'',complex,sideReps:right||left?{right:right?Number(right[1]):null,left:left?Number(left[1]):null}:null,raw};
 }
 function parseNote(text,sourceId){
  if(typeof text!=='string'||!text.trim())throw Error('笔记内容为空');
@@ -34,7 +37,7 @@ function parseNote(text,sourceId){
  const muscle=title.includes('二头')?'二头':title.includes('三头')?'三头':MUSCLES.find(m=>title.includes('练'+m))||'核心';
  const source=sourceId||'note-'+hash(text),entries=[],catalog=[],sessionNotes=[];let current=null;
  for(let n=1;n<lines.length;n++){
-  const line=lines[n];if(/^\d+[.、)]/.test(line)){if(!current){sessionNotes.push(line);continue;}const set=parseSet(line);if(current.kind==='side'&&set.kind!=='body')set.kind='side';current.sets.push(set);continue;}
+  const line=lines[n];if(/^\d+[.、)]/.test(line)){if(!current){sessionNotes.push(line);continue;}const set=parseSet(line);if(current.kind==='side'&&set.kind!=='body'&&!L.special(set.kind))set.kind='side';current.sets.push(set);continue;}
   if(n+1<lines.length&&/^\d+[.、)]/.test(lines[n+1])){
    const notes=[...line.matchAll(/[（(]([^）)]*)[）)]/g)].map(m=>m[1]);
    // Parenthesized machine identifiers remain in the name; subjective notes move to exercise notes.
@@ -44,7 +47,7 @@ function parseNote(text,sourceId){
   }else sessionNotes.push(line);
  }
  if(!entries.length)throw Error('没有找到动作和组数，请检查笔记格式');
- for(const e of entries){if(e.sets.every(s=>s.kind==='body')){e.kind='body';catalog.find(c=>c.id===e.exerciseId).defaultKind='body';}}
+ for(const e of entries){if(e.sets.length&&e.sets.every(s=>s.kind===e.sets[0].kind&&(s.kind==='body'||L.special(s.kind)))){e.kind=e.sets[0].kind;catalog.find(c=>c.id===e.exerciseId).defaultKind=e.kind;}}
  return {catalog,source:{id:source,title,date,raw:text},session:{id:'session-'+source,date,title,muscles:[muscle],startedAt:null,endedAt:null,imported:true,sourceId:source,exercises:entries,note:sessionNotes.join('\n')}};
 }
 function addNote(state,text,sourceId){const p=parseNote(text,sourceId);if(state.sources.some(s=>s.raw===text||s.id===p.source.id))return false;
@@ -52,13 +55,44 @@ function addNote(state,text,sourceId){const p=parseNote(text,sourceId);if(state.
  state.sessions.push(p.session);state.sources.push(p.source);return true;
 }
 function latest(state,eid){return [...state.sessions].sort((a,b)=>b.date.localeCompare(a.date)||(b.endedAt||0)-(a.endedAt||0)).flatMap(s=>s.exercises.filter(e=>e.exerciseId===eid).map(e=>({session:s,entry:e})))[0]||null;}
-function draft(state,eid){const e=state.catalog.find(e=>e.id===eid),entry=state.active?.exercises.find(e=>e.exerciseId===eid),index=entry?.sets.length||0,old=latest(state,eid)?.entry.sets||[],baseline=old[index]||old[old.length-1],prev=entry?.sets[index-1];
- const p=Training.plan(state,eid);return {weight:prev?.unit==='kg'?prev.weight:Number.isFinite(p.weight)?p.weight:baseline?.unit==='kg'?baseline.weight:'',reps:prev?.reps??baseline?.reps??(p.enabled?p.minReps:''),restSec:p.restSec??baseline?.restSec??150,kind:prev?.kind||baseline?.kind||e?.defaultKind||'recorded',feeling:'',note:'',variant:prev?.variant??baseline?.variant??'',unit:'kg',type:'working',rir:null};
+function draft(state,eid){
+ const e=state.catalog.find(e=>e.id===eid),entry=state.active?.exercises.find(e=>e.exerciseId===eid);
+ const old=latest(state,eid)?.entry.sets||[],index=entry?.sets.length||0;
+ const base=old[index]||old.at(-1),prev=entry?.sets.at(-1),p=Training.plan(state,eid);
+ // Explicit exercise defaults and prescriptions override history. Never put an
+ // assistance value into an added-load field, even after a warmup or template.
+ const kind=prev?.kind||(p.enabled?p.kind:e?.kindChangedAt?e.defaultKind:base?.kind)||e?.defaultKind||'recorded';
+ const variant=prev?.variant??(p.enabled?p.variant:base?.variant)??'';
+ const same=x=>x.kind===kind&&(x.variant||'')===variant&&!x.complex;
+ const match=base&&same(base)?base:old.filter(same).at(-1);
+ const weight=kind==='body'?'':prev?.unit==='kg'?prev.weight:p.kind===kind&&Number.isFinite(p.weight)?p.weight:match?.unit==='kg'?match.weight:'';
+ return {weight,reps:prev?.reps??match?.reps??(p.enabled?p.minReps:''),restSec:p.restSec??base?.restSec??150,
+  kind,feeling:'',note:'',variant,unit:'kg',type:'working',rir:null};
+}
+function changeKind(state,kind){
+ const a=state.active,d=a?.draft;
+ if(!d||!L.kinds.includes(kind))throw Error('请选择重量方式');
+ if(d.kind===kind)return;
+ const same=x=>x.kind===kind&&(x.variant||'')===d.variant&&!x.complex;
+ const current=a.exercises.find(e=>e.exerciseId===a.currentExerciseId);
+ const prev=current.sets.filter(same).at(-1)||latest(state,a.currentExerciseId)?.entry.sets.filter(same).at(-1);
+ d.kind=kind;
+ d.weight=kind!=='body'&&prev?.unit==='kg'?prev.weight:'';
+}
+function bodyPeers(entry,index){
+ const target=entry.sets[index];
+ if(!target||target.complex||target.kind!=='body')return [];
+ return entry.sets.filter(x=>x!==target&&x.kind==='body'&&!x.complex&&x.type===target.type&&(x.variant||'')===(target.variant||''));
+}
+function correctPeers(entry,index,kind,weight,now){
+ if(!L.special(kind)||!L.valid(kind,weight))throw Error('请填写大于 0 的公斤数');
+ for(const x of bodyPeers(entry,index))Object.assign(x,{kind,weight:Number(weight),unit:'kg',editedAt:now});
 }
 function begin(state,muscles,eids=[]){if(state.active)return state.active;state.active={id:id(),date:day(),muscles:clone(muscles),startedAt:Date.now(),endedAt:null,title:muscles.join('＋')+'训练',exercises:eids.map(eid=>({exerciseId:eid,sets:[],note:''})),currentExerciseId:eids[0]||null,draft:null,restUntil:0,note:''};if(eids[0])state.active.draft=draft(state,eids[0]);return state.active;}
 function select(state,eid){if(!state.active)begin(state,state.preferences.muscles,[eid]);const a=state.active;a.drafts=a.drafts||{};if(a.currentExerciseId&&a.draft)a.drafts[a.currentExerciseId]=clone(a.draft);if(!a.exercises.some(e=>e.exerciseId===eid))a.exercises.push({exerciseId:eid,sets:[],note:''});a.currentExerciseId=eid;a.draft=clone(a.drafts[eid]||draft(state,eid));}
 function complete(state){const a=state.active;if(!a||!a.currentExerciseId)throw Error('请先选择动作');const d=a.draft;
- if(!['recorded','total','side','body'].includes(d.kind)||d.reps===''||!Number.isInteger(Number(d.reps))||Number(d.reps)<1||Number(d.reps)>1000||(d.kind!=='body'&&(d.weight===''||!Number.isFinite(Number(d.weight))||Number(d.weight)<0||Number(d.weight)>5000))||!Number.isInteger(Number(d.restSec))||Number(d.restSec)<0||Number(d.restSec)>3600)throw Error('请填写有效的重量、次数与休息时间');
+ if(L.special(d.kind)&&!L.valid(d.kind,d.weight))throw Error('请填写大于 0 的'+L.field(d.kind)+'，无辅助或负重请选自重');
+ if(!L.kinds.includes(d.kind)||d.reps===''||!Number.isInteger(Number(d.reps))||Number(d.reps)<1||Number(d.reps)>1000||!L.valid(d.kind,d.weight)||!Number.isInteger(Number(d.restSec))||Number(d.restSec)<0||Number(d.restSec)>3600)throw Error('请填写有效的重量、次数与休息时间');
  if(d.type!==undefined&&!Object.hasOwn(Training.TYPES,d.type)||d.rir!==undefined&&d.rir!==null&&d.rir!==''&&(!Number.isInteger(Number(d.rir))||Number(d.rir)<0||Number(d.rir)>5))throw Error('组类型或剩余次数无效');
  const eid=a.currentExerciseId,s={type:d.type||'working',rir:d.rir===undefined||d.rir===null||d.rir===''?null:Number(d.rir),superGroup:a.exercises.find(e=>e.exerciseId===eid).plan?.group||null,id:id(),weight:d.kind==='body'?null:Number(d.weight),unit:d.kind==='body'?null:'kg',reps:Number(d.reps),kind:d.kind,restSec:Number(d.restSec),feeling:d.feeling||'',note:d.note||'',variant:d.variant||'',complex:false,sideReps:null,raw:null,recordedAt:Date.now()};
  a.exercises.find(e=>e.exerciseId===a.currentExerciseId).sets.push(s);state.restTimer=s.restSec>0?Timer.start(state.restTimer||Timer.blank(),s.restSec,Date.now(),a.id):Timer.reset(state.restTimer||Timer.blank());a.restUntil=state.restTimer.endAt;a.draft=draft(state,a.currentExerciseId);if(a.drafts)a.drafts[a.currentExerciseId]=clone(a.draft);Training.afterSet(state,eid,s,api,Timer);return s;
@@ -95,10 +129,29 @@ function removeCardio(state,session,entryId,now=Date.now()){
 function weekStart(now=new Date()){const n=new Date(now.getFullYear(),now.getMonth(),now.getDate());n.setDate(n.getDate()-((n.getDay()+6)%7));return day(n);}
 function weekly(state,now=new Date()){const from=weekStart(now),to=day(now);return state.sessions.filter(s=>s.date>=from&&s.date<=to).length;}
 function stats(state,from='',to='9999-12-31'){const sessions=state.sessions.filter(s=>s.date>=from&&s.date<=to),muscles={};let sets=0;for(const s of sessions)for(const entry of s.exercises){sets+=entry.sets.length;const m=state.catalog.find(e=>e.id===entry.exerciseId)?.muscle||'其他';muscles[m]=(muscles[m]||0)+entry.sets.length;}return {sessions:sessions.length,sets,muscles};}
-function series(state,eid,kind='recorded',variant='',metric='weight'){return [...state.sessions].sort((a,b)=>a.date.localeCompare(b.date)||(a.endedAt||0)-(b.endedAt||0)).map(s=>{const sets=s.exercises.filter(e=>e.exerciseId===eid).flatMap(e=>e.sets).filter(x=>x.kind===kind&&(x.variant||'')===variant&&Training.comparable(x)&&(kind==='body'||x.unit==='kg')&&x.reps!=null);if(!sets.length)return null;const value=metric==='reps'?Math.max(...sets.map(x=>x.reps)):kind==='body'?null:Math.max(...sets.map(x=>x.weight));return value==null?null:{date:s.date,value,sets:sets.length,sessionId:s.id};}).filter(Boolean);}
+function loads(sessions,eid,kind,variant=''){
+ const weights=new Set();
+ for(const s of sessions)for(const e of s.exercises)if(e.exerciseId===eid)
+  for(const x of e.sets)if(x.kind===kind&&(x.variant||'')===variant&&Training.comparable(x))weights.add(x.weight);
+ return [...weights];
+}
+function series(state,eid,kind='recorded',variant='',metric='weight',load=null){
+ if(metric==='reps'&&L.special(kind)&&load==null)load=loads([...state.sessions].sort((a,b)=>b.date.localeCompare(a.date)),eid,kind,variant)[0];
+ return [...state.sessions].sort((a,b)=>a.date.localeCompare(b.date)||(a.endedAt||0)-(b.endedAt||0)).map(s=>{
+  const sets=s.exercises.filter(e=>e.exerciseId===eid).flatMap(e=>e.sets).filter(x=>
+   (metric!=='reps'||!L.special(kind)||x.weight===load)&&x.kind===kind&&(x.variant||'')===variant&&
+   Training.comparable(x)&&(kind==='body'||x.unit==='kg')&&x.reps!=null);
+  if(!sets.length||(kind==='body'&&metric!=='reps'))return null;
+  const value=metric==='reps'?Math.max(...sets.map(x=>x.reps)):sets.reduce((w,x)=>L.best(kind,x.weight,w),null);
+  if(value==null)return null;
+  const point={date:s.date,value,sets:sets.length,sessionId:s.id};
+  if(metric==='weight'&&L.special(kind))point.reps=Math.max(...sets.filter(x=>x.weight===value).map(x=>x.reps));
+  return point;
+ }).filter(Boolean);
+}
 function choices(state,eid){const values=new Map();for(const s of state.sessions)for(const e of s.exercises.filter(e=>e.exerciseId===eid))for(const set of e.sets){if(set.complex||set.reps==null||(set.kind!=='body'&&set.unit!=='kg'))continue;values.set(`${set.kind}|${set.variant||''}`,{kind:set.kind,variant:set.variant||''});}return [...values.values()];}
-const kindName=k=>({recorded:'按原记录重量',total:'总重量',side:'单边重量',body:'自重'}[k]||'未注明');
-function setText(s){if(s.complex)return (s.raw||'复杂组')+(s.editedAt?`；休息${s.restSec==null?'未记录':s.restSec+'秒'}${s.feeling?'；感受：'+s.feeling:''}${s.note?'；备注：'+s.note:''}`:'');return `${s.kind==='body'?'自重':`${s.weight??'未记录'} ${s.unit||'（单位未注明）'}`}${s.kind==='side'?' / 单边':s.kind==='total'?' / 总重量':''}${s.variant?' / '+s.variant:''} × ${s.reps??'未记录'}，休息${s.restSec==null?'未记录':s.restSec+'秒'}${s.feeling?'，感受：'+s.feeling:''}${s.note?'，备注：'+s.note:''}`;}
+const kindName=L.name;
+function setText(s){if(s.complex)return (s.raw||'复杂组')+(s.editedAt?`；休息${s.restSec==null?'未记录':s.restSec+'秒'}${s.feeling?'；感受：'+s.feeling:''}${s.note?'；备注：'+s.note:''}`:'');return `${s.kind==='body'?'自重':`${L.prefix(s.kind)}${s.weight??'未记录'} ${s.unit||'（单位未注明）'}`}${s.kind==='side'?' / 单边':s.kind==='total'?' / 总重量':''}${s.variant?' / '+s.variant:''} × ${s.reps??'未记录'}，休息${s.restSec==null?'未记录':s.restSec+'秒'}${s.feeling?'，感受：'+s.feeling:''}${s.note?'，备注：'+s.note:''}`;}
 function exportMarkdown(state,from='',to='9999-12-31',options={}){const rows=[`# 喵练 · 训练日志\n\n导出范围：${from||'全部'} 至 ${to==='9999-12-31'?'全部':to}\n\n分析约定：不同器械、握法、单边/总重量/自重分别比较；未注明单位或缺失值不按0计算；复杂组保留原文。\n`];
  for(const s of [...state.sessions].filter(s=>s.date>=from&&s.date<=to).sort((a,b)=>a.date.localeCompare(b.date))){rows.push(`## ${s.date} · ${s.title}\n`);for(const e of s.exercises){const c=state.catalog.find(c=>c.id===e.exerciseId);rows.push(`### ${c?.name||e.exerciseId}\n${e.note?'动作备注：'+e.note+'\n':''}`);if(options.sets!==false)e.sets.forEach((set,i)=>rows.push(`${i+1}. ${Training.typeName(set.type)}${set.superGroup?' / 超级组'+set.superGroup:''} · ${setText(set)}${set.rir===undefined||set.rir===null?'':`；RIR ${set.rir===5?'5+':set.rir}`}`));rows.push('');}for(const x of s.cardio||[])rows.push('### 有氧 · '+Cardio.name(x)+'\n'+Cardio.metrics(x)+(x.note?'\n'+x.note:'')+'\n');if(s.note)rows.push('训练感受：'+s.note+'\n');const source=state.sources.find(x=>x.id===s.sourceId);if(source&&options.original!==false)rows.push('原始笔记（完整保留）：\n\n```text\n'+source.raw.replace(/```/g,'` ` `')+'\n```\n');}if(options.goals!==false&&(state.goals||[]).some(g=>!g.archived))rows.push(Goals.markdown(state));if(options.analysis!==false)rows.push(Training.summary({...state,sessions:state.sessions.filter(s=>s.date>=from&&s.date<=to)}));return rows.join('\n');}
 function csvCell(v){let s=String(v??'');if(/^[=+@-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
@@ -130,7 +183,7 @@ function validate(v){if(!v||v.app!=='meow-move'||v.schema!==1||!Array.isArray(v.
  Cardio.validate(v,true);
  const ids=new Set();for(const e of v.catalog){if(typeof e.id!=='string'||typeof e.name!=='string'||!e.name.trim()||!MUSCLES.includes(e.muscle)||ids.has(e.id))throw Error('动作目录无效');ids.add(e.id);}
  for(const source of v.sources)if(typeof source.id!=='string'||typeof source.raw!=='string'||typeof source.title!=='string')throw Error('原始笔记格式无效');
- const sids=new Set();for(const s of [...v.sessions,...(v.active?[v.active]:[])]){if(typeof s.id!=='string'||sids.has(s.id)||typeof s.title!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s.date)||day(new Date(s.date+'T12:00:00'))!==s.date||!Array.isArray(s.exercises)||!Array.isArray(s.muscles)||!s.muscles.every(m=>MUSCLES.includes(m)))throw Error('训练内容无效');sids.add(s.id);Cardio.validate(s,s===v.active);for(const e of s.exercises){if(!ids.has(e.exerciseId)||!Array.isArray(e.sets))throw Error('训练动作无效');for(const x of e.sets)if((x.weight!=null&&(!Number.isFinite(x.weight)||x.weight<0))||(x.reps!=null&&(!Number.isInteger(x.reps)||x.reps<1))||(x.restSec!=null&&(!Number.isFinite(x.restSec)||x.restSec<0))||!['recorded','side','total','body'].includes(x.kind))throw Error('组数据无效');}}
+ const sids=new Set();for(const s of [...v.sessions,...(v.active?[v.active]:[])]){if(typeof s.id!=='string'||sids.has(s.id)||typeof s.title!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s.date)||day(new Date(s.date+'T12:00:00'))!==s.date||!Array.isArray(s.exercises)||!Array.isArray(s.muscles)||!s.muscles.every(m=>MUSCLES.includes(m)))throw Error('训练内容无效');sids.add(s.id);Cardio.validate(s,s===v.active);for(const e of s.exercises){if(!ids.has(e.exerciseId)||!Array.isArray(e.sets))throw Error('训练动作无效');for(const x of e.sets)if((x.weight!=null&&(!Number.isFinite(x.weight)||x.weight<0))||(x.reps!=null&&(!Number.isInteger(x.reps)||x.reps<1))||(x.restSec!=null&&(!Number.isFinite(x.restSec)||x.restSec<0))||!L.kinds.includes(x.kind)||L.special(x.kind)&&(x.unit!=='kg'||!L.valid(x.kind,x.weight)))throw Error('组数据无效');}}
  if(v.active&&(typeof v.active.restUntil!=='number'||!Number.isFinite(v.active.restUntil)||v.active.restUntil<0||v.active.currentExerciseId&&!v.active.exercises.some(e=>e.exerciseId===v.active.currentExerciseId)||v.active.currentExerciseId&&!v.active.draft))throw Error('进行中的训练无效');
  if(!['three','five'].includes(v.preferences.split)||!Array.isArray(v.preferences.muscles)||!v.preferences.muscles.every(m=>MUSCLES.includes(m))||!Number.isInteger(v.preferences.weeklyGoal)||v.preferences.weeklyGoal<1||v.preferences.weeklyGoal>7)throw Error('偏好设置无效');return v;
 }
@@ -153,6 +206,6 @@ function label(s){const t=String(s?.title||'').replace(/\d{1,4}[\/.\-]\d{1,2}[\/
 function rename(state,eid,name,now=Date.now()){const e=state.catalog.find(x=>x.id===eid);if(!e)throw Error('没有这个动作');const next=String(name??'').trim();if(!next)throw Error('请填写动作名称');if(next.length>100)throw Error('动作名称最多100个字');if(state.catalog.some(x=>x.id!==eid&&norm(x.name)===norm(next)))throw Error('已有同名动作，请换一个名字');if(next===e.name)return false;e.name=next;e.renamedAt=now;return true;}
 // The same id with a different name is a rename on one device; the newer rename wins.
 function merge(state,incoming,{restorePreferences=true}={}){validate(incoming);const out=clone(state);let added=0,updated=0;for(const c of incoming.catalog){const old=out.catalog.find(e=>e.id===c.id);if(old&&norm(old.name)!==norm(c.name)&&(c.renamedAt||0)>(old.renamedAt||0)){old.name=c.name;old.renamedAt=c.renamedAt;}if(!old)out.catalog.push(clone(c));}for(const s of incoming.sources)if(!out.sources.some(x=>x.id===s.id||x.raw===s.raw))out.sources.push(clone(s));for(const s of incoming.sessions){const at=out.sessions.findIndex(x=>x.id===s.id);if(at<0&&out.active?.id!==s.id){out.sessions.push(clone(s));added++;}else if(at>=0&&lastChanged(s)>lastChanged(out.sessions[at])){out.sessions[at]=clone(s);updated++;}}if(!out.active&&incoming.active&&!out.sessions.some(s=>s.id===incoming.active.id))out.active=clone(incoming.active);out.goals=Goals.merge(out.goals,incoming.goals);Training.merge(out,incoming);Edit.merge(out,incoming);if(!out.aiPlan||(incoming.aiPlan?.changedAt||0)>(out.aiPlan.changedAt||0))out.aiPlan=incoming.aiPlan?clone(incoming.aiPlan):out.aiPlan;if(restorePreferences)out.preferences=clone(incoming.preferences);validate(out);return {state:out,added,updated};}
-const api={Cardio,saveCardio,removeCardio,MUSCLES,SPLITS,blank,clone,hash,id,day,norm,exerciseId,parseSet,parseNote,addNote,latest,draft,begin,select,complete,finish,rename,timing,label,weekStart,weekly,stats,series,choices,kindName,setText,exportMarkdown,exportCsv,validate,merge};
+const api={changeKind,bodyPeers,correctPeers,loads,Cardio,saveCardio,removeCardio,MUSCLES,SPLITS,blank,clone,hash,id,day,norm,exerciseId,parseSet,parseNote,addNote,latest,draft,begin,select,complete,finish,rename,timing,label,weekStart,weekly,stats,series,choices,kindName,setText,exportMarkdown,exportCsv,validate,merge};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else global.MeowModel=api;
 })(typeof window!=='undefined'?window:globalThis);

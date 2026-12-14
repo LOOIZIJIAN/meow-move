@@ -1,0 +1,150 @@
+/* 薄荷雾光 · fixed scenery stays behind the scrolling log and the keypad. */
+#meow-product[data-theme=mint] {isolation:isolate;background:#dceedf}
+#meow-product[data-theme=mint]::before,
+#meow-product[data-theme=mint]::after {
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:-2;
+  background:linear-gradient(160deg,#f8f3dc 0%,#d1eadf 23%,#bddbcb 46%,#a9c9c7 74%,#d8e5cc)
+}
+#meow-product[data-theme=mint]::after {
+  z-index:-1;background:url('mint-relief.webp') 86% center/cover;opacity:.83;
+  -webkit-mask-image:linear-gradient(155deg,transparent 22%,#000 66%,#000 89%,transparent 113%);
+  mask-image:linear-gradient(155deg,transparent 22%,#000 66%,#000 89%,transparent 113%)
+}
+#meow-product[data-theme=mint] #meow-app {
+  --ground:#dcebe3;--sheet:#fbfdf9;--row:#f7faf5;--well:#e8f0eb;--track:#d8e5dd;
+  --ink:#183733;--muted:#405f58;--faint:#506962;--line:#253f371a;
+  --accent:#225851;--rose:var(--accent);--rose-ink:#154b47;--rose-soft:#d9eee2;--rose-lip:#173d38;
+  --chest:#fbddc2;--chest-ink:#814324;--back:#d4eaf0;--back-ink:#254f64;--leg:#d5ecdc;--leg-ink:#195738;
+  --shoulder:#e6e1f2;--arm:#f9dedb;--core:#f9eac3;
+  --ice:radial-gradient(ellipse 72% 75% at 20% 0%,#ffffff61,transparent 90%),linear-gradient(125deg,#fffffba1,#fff8ee64);
+  --glow:inset 0 1.4px 1px #fffffff5,inset 1px 0 2px #ffffff98,inset -1px -1.2px 1.5px #ffffffe0,inset 1px -4px 5px #ffffff2e,0 8px 15px -8px #244b4938;
+  --deep:linear-gradient(168deg,#ffffff45,transparent 41%),var(--accent);
+  --rim:inset 0 1px 2px #ffffffcc,inset 0 -1px 2px #ffffff80,0 5px 10px -5px #173e3d99;
+  --card:#fffffbe0;--card-shadow:inset 0 1px 1px white,0 5px 16px -9px #214c484a;
+  background:transparent!important
+}
+#meow-product[data-theme=mint] #meow-app.is-paper::before {opacity:.18}
+#meow-product[data-theme=mint] #meow-app :focus-visible{outline-color:var(--rose-ink)!important}
+#meow-product[data-theme=mint] #meow-app :is(.dash-top button,.week-days,.pick-plan,.dash-modes,.aero-start,.dash-tools button,.mf-nav,.mf-back-head>button,.load-modes,.mf-pad-field,.live-tools){
+  background:var(--ice)!important;box-shadow:var(--glow)!important;color:var(--ink);border:0!important
+}
+#meow-product[data-theme=mint] #meow-app :is(.week-days,.pick-plan,.aero-start,.mf-nav,.load-modes,.mf-pad-field){
+  backdrop-filter:blur(14px) saturate(1.24)
+}
+#meow-product[data-theme=mint] #meow-app :is(.mf-primary,.week-days button[aria-current],.is-three .pick-plan[aria-pressed=true],.mf-key.is-op,.mf-session-chips button[aria-pressed=true]){
+  background:var(--deep)!important;box-shadow:var(--rim)!important;color:white!important
+}
+#meow-product[data-theme=mint] #meow-app .mf-primary{border-radius:22px!important}
+#meow-product[data-theme=mint] #meow-app .mf-primary:active{transform:translateY(1px);box-shadow:inset 0 2px 7px #0b342c9c!important}
+#meow-product[data-theme=mint] #meow-app :is(.dash-modes,.load-modes) button[aria-pressed=true],
+#meow-product[data-theme=mint] #meow-app .mf-nav .mf-nav-pill{
+  background:#ffffffcf!important;border-radius:25px;box-shadow:var(--glow)!important;color:var(--rose-ink)
+}
+#meow-product[data-theme=mint] #meow-app .mf-nav {
+  width:calc(100% - 2 * var(--inset));max-width:552px;bottom:max(10px,env(safe-area-inset-bottom));
+  padding:5px!important;border-radius:34px!important;background:var(--ice),#e0f0e78c!important;
+  box-shadow:var(--glow),0 9px 24px -7px #1c433e50!important;backdrop-filter:blur(22px) saturate(1.3)
+}
+#meow-product[data-theme=mint] #meow-app .mf-nav button{min-height:48px;color:#304f49}
+#meow-product[data-theme=mint] #meow-app .mf-nav button[aria-pressed=true]{color:#0e4843;background:transparent!important}
+#meow-product[data-theme=mint] #meow-app .mf-nav .mf-nav-pill{height:calc(100% - 10px)!important;clip-path:none}
+#meow-product[data-theme=mint] #meow-app :is(.mf-rest-rider,.mf-avatar){background:url('mint-icon.webp') center/cover;box-shadow:var(--card-shadow)}
+#meow-product[data-theme=mint] #meow-app .mf-peek i{background-image:url('mint-cat.webp')}
+
+/* Training dashboard */
+#meow-product[data-theme=mint] #meow-app .dash-top{margin-bottom:11px}
+#meow-product[data-theme=mint] #meow-app .dash-top button{font-size:13px;gap:6px;min-height:38px}
+#meow-product[data-theme=mint] #meow-app .dash-wordmark{font-size:22px;letter-spacing:-.5px}
+#meow-product[data-theme=mint] #meow-app .dash-wordmark img{border-radius:10px;box-shadow:0 3px 5px #23493f2e}
+#meow-product[data-theme=mint] #meow-app .week-card{display:flex;flex-direction:column-reverse;background:none;box-shadow:none;overflow:visible}
+#meow-product[data-theme=mint] #meow-app .week-days{padding:5px 8px;gap:3px;border-radius:28px}
+#meow-product[data-theme=mint] #meow-app .week-days button{min-height:49px;border-radius:17px}
+#meow-product[data-theme=mint] #meow-app .week-days b{font-size:15px;line-height:19px}
+#meow-product[data-theme=mint] #meow-app .week-days i{bottom:2px}
+#meow-product[data-theme=mint] #meow-app .week-landscape{
+  background:none;display:flex;justify-content:flex-end;align-items:center;
+  min-height:clamp(126px,min(40vw,20vh),184px);margin-top:10px
+}
+#meow-product[data-theme=mint] #meow-app .week-landscape::before{display:none}
+#meow-product[data-theme=mint] #meow-app .week-landscape .mf-hero-cat{
+  inset:0 auto auto 2%;width:49%;height:100%;object-fit:contain;scale:-1 1;filter:drop-shadow(0 5px 5px #49371e2b)
+}
+#meow-product[data-theme=mint] #meow-app .week-goal{min-height:0;width:45%;padding:5px 0;color:var(--ink)}
+#meow-product[data-theme=mint] #meow-app .week-goal :is(strong,small,em,svg){color:inherit}
+#meow-product[data-theme=mint] #meow-app .week-goal strong{line-height:1.07}
+#meow-product[data-theme=mint] #meow-app .week-goal strong small{font-size:20px}
+#meow-product[data-theme=mint] #meow-app .week-goal>i{max-width:145px;height:8px;background:#ffffffc4}
+#meow-product[data-theme=mint] #meow-app .dash-plans .dash-title{margin:7px 0 10px}
+#meow-product[data-theme=mint] #meow-app .dash-modes{border-radius:24px}
+#meow-product[data-theme=mint] #meow-app .dash-modes button{color:var(--ink);padding-inline:9px}
+#meow-product[data-theme=mint] #meow-app .dash-cards.is-three{grid-template-columns:1fr;gap:7px}
+#meow-product[data-theme=mint] #meow-app .is-three .pick-plan{
+  flex-direction:row;justify-content:flex-start;gap:14px;padding:0 18px;
+  border-radius:28px;min-height:clamp(45px,6vh,55px)
+}
+#meow-product[data-theme=mint] #meow-app .is-three .pick-plan>span{min-height:0}
+#meow-product[data-theme=mint] #meow-app .is-three .pick-plan>i{position:static;background:none;margin-left:auto}
+#meow-product[data-theme=mint] #meow-app .is-three .pick-plan small{color:inherit;font-size:12px}
+#meow-product[data-theme=mint] #meow-app .is-five .pick-plan[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent),var(--glow)!important}
+#meow-product[data-theme=mint] #meow-app .aero-start-row{margin-top:clamp(14px,2.5vh,24px)}
+#meow-product[data-theme=mint] #meow-app .aero-start{border-radius:22px}
+#meow-product[data-theme=mint] #meow-app .aero-start small{color:inherit}
+#meow-product[data-theme=mint] #meow-app .dash-tools button{min-height:55px}
+#meow-product[data-theme=mint] #meow-app .dash-tools img{width:29px;height:29px}
+@media(max-width:350px){
+  #meow-product[data-theme=mint] #meow-app .dash-modes button{padding-inline:6px}
+  #meow-product[data-theme=mint] #meow-app .week-goal em{font-size:11px}
+}
+
+/* Keep text and figures on a denser surface. No backdrop filtering on long lists. */
+#meow-product[data-theme=mint] #meow-app :is(.dash-list,.dash-last,.resume-card,.mf-report-panel,.mf-strength-card,.mf-template-card,.pref-group,.pref-summary,.trend-overview>span,.mj-month,.mj-row,.rc-card,.mf-exercise,.mf-goal-shortcut,.mf-empty,.mf-history-picks,.mf-achievement,.mf-pet-wallet,.mx-hero,.mf-set-table){
+  background:var(--card)!important;box-shadow:var(--card-shadow)!important;border-color:#ffffffaf!important
+}
+#meow-product[data-theme=mint] #meow-app :is(.pref-summary,.pref-summary>div,.mx-hero,.mx-hero h2,.mx-hero .mf-small,.mf-strength-hero p,.mf-cat-room .mf-small,.rc-heading span){color:var(--ink)}
+#meow-product[data-theme=mint] #meow-app :is(.trend-period,.pref-shortcuts button,.dash-custom button:not([aria-pressed=true]),.mf-rest-face){
+  background:var(--ice)!important;box-shadow:var(--glow)!important;border-color:transparent
+}
+#meow-product[data-theme=mint] #meow-app .dash-custom button[aria-pressed=true]{color:white;background:var(--deep);border-color:var(--accent)}
+#meow-product[data-theme=mint] #meow-app .rc-heading{background:linear-gradient(125deg,#cde7d8,#fce3cc)}
+#meow-product[data-theme=mint] #meow-app .rc-actions [data-action=recapRepeat]{color:var(--rose-ink);background:var(--rose-soft)}
+#meow-product[data-theme=mint] #meow-app .mf-rest-dial{background:var(--card);box-shadow:var(--glow)}
+#meow-product[data-theme=mint] #meow-app .mf-rest-kicker{color:var(--ink);border-color:transparent;background:var(--card)}
+#meow-product[data-theme=mint] #meow-app .mf-rest-track{stroke:var(--track)}
+#meow-product[data-theme=mint] #meow-app .mf-rest-dial:not(.is-hot) .mf-rest-progress{stroke:var(--accent)}
+#meow-product[data-theme=mint] #meow-app .mf-rest-dial:not(.is-hot) .mf-rest-digits>span{color:var(--ink)}
+#meow-product[data-theme=mint] #meow-app .mx-hero .mf-tile{background:var(--rose-soft)}
+#meow-product[data-theme=mint] #meow-app :is(.mf-cat-room,.mf-strength-hero,.mf-template-intro){
+  background:linear-gradient(140deg,#fff5e7ef,#d8f1e1eb)!important;color:var(--ink)!important;box-shadow:var(--glow)!important
+}
+#meow-product[data-theme=mint] #meow-app .mf-back-head>button{border-radius:22px!important}
+#meow-product[data-theme=mint] #meow-app .mf-session-chips button:not([aria-pressed=true]){background:var(--card)!important}
+#meow-product[data-theme=mint] #meow-app .load-modes{border-radius:24px}
+#meow-product[data-theme=mint] #meow-app .load-modes button{color:var(--ink)}
+#meow-product[data-theme=mint] #meow-app .mf-pad-panel{background:transparent!important;box-shadow:none;border:0;--row:var(--well)}
+#meow-product[data-theme=mint] #meow-app .live-tools.is-resting{background:#def5e8!important;color:var(--leg-ink)}
+#meow-product[data-theme=mint] #meow-app .mf-pad-field.is-on{background:#fff9ed!important;box-shadow:inset 0 0 0 2px var(--accent),var(--card-shadow)!important}
+#meow-product[data-theme=mint] #meow-app :is(.mf-key:not(.is-op),.mf-pad-side){
+  background:var(--ice)!important;color:var(--ink);box-shadow:var(--glow)!important
+}
+#meow-product[data-theme=mint] #meow-app .mf-key{border-radius:25px}
+#meow-product[data-theme=mint] #meow-app .mf-pad-side{background:var(--card)!important}
+#meow-product[data-theme=mint] #meow-app .mf-key:active{transform:scale(.94);box-shadow:inset 0 2px 5px #122f2b4a!important}
+@media(prefers-reduced-transparency:reduce){
+  #meow-product[data-theme=mint]::after{opacity:.18}
+  #meow-product[data-theme=mint] #meow-app{--ice:linear-gradient(#f6fbf5,#f6fbf5);--card:#fff}
+  #meow-product[data-theme=mint] #meow-app :is(.week-days,.pick-plan,.aero-start,.mf-nav,.load-modes,.mf-pad-field){backdrop-filter:none}
+}
+
+/* Theme previews stay the same in either palette. */
+#meow-app .theme-options{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0 16px}
+#meow-app .theme-options button{
+  display:grid;justify-items:center;gap:4px;position:relative;min-width:0;
+  border-radius:17px;padding:9px 6px 10px;color:#53351d;font-size:14px;font-weight:850;
+  background:#ffebc9 url('sunrise.svg') center/cover
+}
+#meow-app .theme-options [data-theme-choice=mint]{
+  color:#183733;background:linear-gradient(160deg,#d9efdf 10%,#f1e7d2a1 68%,#badbd9c4),url('mint-relief.webp') center/cover
+}
+#meow-app .theme-options img{height:74px;width:100%;object-fit:contain}
+#meow-app .theme-options [aria-pressed=true]{box-shadow:inset 0 0 0 2.5px var(--accent)}
+#meow-app .theme-options svg{position:absolute;right:8px;top:8px;color:white;background:var(--accent);border-radius:50%}

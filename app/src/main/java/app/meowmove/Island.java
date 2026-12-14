@@ -59,12 +59,11 @@ final class Island {
     private static synchronized Bitmap cat(Context c){
         if(cat!=null)return cat;
         int size=144;Bitmap out=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(out);Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-        paint.setColor(Color.rgb(249,236,210));canvas.drawCircle(size/2f,size/2f,size/2f,paint);
-        try(java.io.InputStream in=c.getAssets().open("cat.webp")){
-            BitmapFactory.Options o=new BitmapFactory.Options();o.inSampleSize=4;Bitmap art=BitmapFactory.decodeStream(in,null,o);
-            if(art!=null){float s=art.getWidth()/1230f;Path clip=new Path();clip.addCircle(size/2f,size/2f,size/2f,Path.Direction.CW);canvas.clipPath(clip);
-                canvas.drawBitmap(art,new Rect(Math.round(230*s),Math.round(40*s),Math.round(990*s),Math.round(800*s)),new RectF(0,0,size,size),paint);art.recycle();}
-        }catch(Exception ignored){}
+        Bitmap art=BitmapFactory.decodeResource(c.getResources(),R.drawable.mint_mark);
+        if(art!=null){
+            Path clip=new Path();clip.addCircle(size/2f,size/2f,size/2f,Path.Direction.CW);canvas.clipPath(clip);
+            canvas.drawBitmap(art,null,new RectF(0,0,size,size),paint);art.recycle();
+        }
         return cat=out;
     }
 }

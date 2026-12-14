@@ -20,6 +20,12 @@ import org.json.*;
 
 public class MainActivity extends Activity {
     private WebView web;
+    private FrameLayout viewport;
+    private void applyTheme(boolean mint){
+        int color=mint?getColor(R.color.mint_window):Color.rgb(255,250,243);
+        getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
+        web.setBackgroundColor(color);viewport.setBackgroundColor(color);
+    }
     private boolean restRegistered;
     private final BroadcastReceiver restChanges=new BroadcastReceiver(){public void onReceive(Context c,Intent intent){try{event(new JSONObject().put("type","restChanged"));}catch(Exception ignored){}}};
     static volatile boolean foreground;
@@ -29,11 +35,10 @@ public class MainActivity extends Activity {
     // API 28-32 uses a signature permission; the not-exported receiver flag starts at API 33.
     @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag")
     @Override public void onCreate(Bundle state){super.onCreate(state);
-        getWindow().setStatusBarColor(Color.rgb(255,250,243));getWindow().setNavigationBarColor(Color.rgb(255,250,243));
-        web=new WebView(this);web.setBackgroundColor(Color.rgb(255,250,243));
+        web=new WebView(this);
         // WebView does not reliably inset its HTML viewport when padded directly.
         // Inset the parent instead so fixed controls and the keyboard share the safe viewport.
-        FrameLayout viewport=new FrameLayout(this);viewport.setBackgroundColor(Color.rgb(255,250,243));
+        viewport=new FrameLayout(this);applyTheme(true);
         viewport.addView(web,new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));setContentView(viewport);
         if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(false);getWindow().getInsetsController().setSystemBarsAppearance(WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);viewport.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=insets.getInsets(WindowInsets.Type.ime());v.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));return WindowInsets.CONSUMED;});viewport.requestApplyInsets();}
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(false);settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);settings.setTextZoom(100);
@@ -64,6 +69,7 @@ public class MainActivity extends Activity {
     private String error(Exception e){try{return new JSONObject().put("ok",false).put("error",e.getMessage()==null?"操作失败":e.getMessage()).toString();}catch(Exception ignored){return "{\"ok\":false}";}}
     private void picker(String action,String mime,int request,String name){Intent i=new Intent(action);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(mime);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);if(name!=null)i.putExtra(Intent.EXTRA_TITLE,name);if(request==IMPORT)i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);try{startActivityForResult(i,request);}catch(Exception e){notice("手机没有可用的文件选择器");}}
     private final class Bridge {
+        @JavascriptInterface public void setMintTheme(boolean mint){runOnUiThread(()->applyTheme(mint));}
         @JavascriptInterface public String load(){try{return Store.get(MainActivity.this).load();}catch(Exception e){return error(e);}}
         @JavascriptInterface public String save(String value,boolean backupNow){try{
             JSONObject data=Store.get(MainActivity.this).saveFromWeb(value,backupNow);

@@ -1,10 +1,11 @@
 (function(global){
 'use strict';
+const L=typeof module!=='undefined'&&module.exports?require('./load.js'):global.MeowLoad;
 // Full editing of the log: exercise fields, archive/merge/delete, session times and removal, and the
 // tidy suggestions read from the data. Removals leave tombstones in state.removed so an import of an
 // older backup does not bring them back.
 const M=()=>typeof module!=='undefined'&&module.exports?require('./model.js'):global.MeowModel;
-const KINDS=['recorded','total','side','body'];
+const KINDS=L.kinds;
 const clone=v=>JSON.parse(JSON.stringify(v));
 const used=(state,eid)=>[...state.sessions,...(state.active?[state.active]:[])].reduce((n,s)=>n+s.exercises.filter(e=>e.exerciseId===eid).reduce((k,e)=>k+e.sets.length,0),0);
 const inActive=(state,eid)=>Boolean(state.active?.exercises.some(e=>e.exerciseId===eid));
@@ -14,7 +15,7 @@ function find(state,eid){const e=state.catalog.find(x=>x.id===eid);if(!e)throw E
 // Muscle and default weight mode; editedAt lets merge keep the newer edit.
 function editExercise(state,eid,{muscle,defaultKind}={},now=Date.now()){const e=find(state,eid);let changed=false;
  if(muscle!==undefined&&muscle!==e.muscle){if(!M().MUSCLES.includes(muscle))throw Error('请选择部位');e.muscle=muscle;changed=true;}
- if(defaultKind!==undefined&&defaultKind!==e.defaultKind){if(!KINDS.includes(defaultKind))throw Error('请选择重量方式');e.defaultKind=defaultKind;changed=true;}
+ if(defaultKind!==undefined&&defaultKind!==e.defaultKind){if(!KINDS.includes(defaultKind))throw Error('请选择重量方式');e.defaultKind=defaultKind;e.kindChangedAt=now;changed=true;}
  if(changed)e.editedAt=now;return changed;}
 function archive(state,eid,value=true,now=Date.now()){const e=find(state,eid);if(value&&inActive(state,eid))throw Error('这个动作在进行中的训练里，先完成训练再归档');e.archived=Boolean(value);e.editedAt=now;return e;}
 // Only an exercise with no recorded set can disappear; the rest are archived or merged.
@@ -72,7 +73,7 @@ function tidy(state){const live=state.catalog.filter(e=>!e.archived),out={muscle
 
 function validate(state){if(state.removed===undefined)return;const r=state.removed;if(!r||typeof r!=='object'||Array.isArray(r))throw Error('删除记录无效');for(const k of ['sessions','exercises']){const v=r[k]||{};if(typeof v!=='object'||Array.isArray(v)||!Object.values(v).every(Number.isFinite))throw Error('删除记录无效');}}
 // Applied by MeowModel.merge after the plain merge: newer catalog edits win, tombstones from both sides hold.
-function merge(out,incoming){for(const c of incoming.catalog){const old=out.catalog.find(e=>e.id===c.id);if(old&&(c.editedAt||0)>(old.editedAt||0)){old.muscle=c.muscle;old.defaultKind=c.defaultKind;old.archived=c.archived;old.editedAt=c.editedAt;}}
+function merge(out,incoming){for(const c of incoming.catalog){const old=out.catalog.find(e=>e.id===c.id);if(old&&(c.editedAt||0)>(old.editedAt||0)){old.muscle=c.muscle;old.defaultKind=c.defaultKind;old.kindChangedAt=c.kindChangedAt;old.archived=c.archived;old.editedAt=c.editedAt;}}
  const r=removed(out);for(const k of ['sessions','exercises'])for(const [id,t] of Object.entries(incoming.removed?.[k]||{}))r[k][id]=Math.max(r[k][id]||0,t);
  out.sessions=out.sessions.filter(s=>!r.sessions[s.id]||lastEdit(s)>r.sessions[s.id]);
  const keep=new Set([...out.sessions,...(out.active?[out.active]:[])].flatMap(s=>s.exercises.map(e=>e.exerciseId)));

@@ -1,8 +1,10 @@
 (function(global){
 'use strict';
+const L=typeof module!=='undefined'&&module.exports?require('./load.js'):global.MeowLoad;
 const node=typeof module!=='undefined'&&module.exports;
 const M=node?require('./model.js'):global.MeowModel;
 const T=node?require('./training.js'):global.MeowTraining;
+const Art=node?require('./art.js'):global.MeowArt;
 
 // Imported notes may list one exercise more than once. Keep its first position.
 function exercises(session){
@@ -26,8 +28,7 @@ function peaks(entries,selected){
       const {kind,variant=''}=set;
       const key=JSON.stringify([exerciseId,kind,variant||'']);
       const peak=groups.get(key)||{exerciseId,kind,variant:variant||'',weight:null,reps:0};
-      if(kind!=='body')peak.weight=Math.max(peak.weight??0,set.weight);
-      peak.reps=Math.max(peak.reps,set.reps);
+      L.update(peak,set);
       groups.set(key,peak);
     }
   }
@@ -60,17 +61,34 @@ function summary(D,s,now=new Date()){
         item.last=old;
         item.previous=prior;
       }
-      if(item.kind!=='body')item.bestWeight=Math.max(item.bestWeight??0,prior.weight);
-      item.bestReps=Math.max(item.bestReps??0,prior.reps);
+      if(item.kind!=='body')item.bestWeight=L.best(item.kind,prior.weight,item.bestWeight);
+      if(L.special(item.kind)){
+        item.history??=new Map();
+        for(const [load,n] of prior.byLoad){
+          const past=item.history.get(load);
+          if(!past||order(past.last,old)<0)item.history.set(load,{last:old,reps:n,best:Math.max(n,past?.best||0)});
+          else past.best=Math.max(past.best,n);
+        }
+      }else item.bestReps=Math.max(item.bestReps??0,prior.reps);
     }
   }
   const comparisons=[];
   for(const item of groups.values()){
     if(!item.previous)continue;
-    const weightRecord=item.kind!=='body'&&item.weight>item.bestWeight;
-    const repsRecord=item.reps>item.bestReps;
+    const weightRecord=item.kind!=='body'&&L.better(item.kind,item.weight,item.bestWeight);
+    if(L.special(item.kind)){
+      item.sameLoad=[];
+      for(const [weight,reps] of item.byLoad){
+        const previous=item.history.get(weight);
+        if(!previous)continue;
+        const record=reps>previous.best;
+        records+=Number(record);
+        item.sameLoad.push({weight,reps,previous:previous.reps,date:previous.last.date,record});
+      }
+    }
+    const repsRecord=!L.special(item.kind)&&item.reps>item.bestReps;
     records+=Number(weightRecord)+Number(repsRecord);
-    const {last,...rest}=item;
+    const {last,byLoad,history,...rest}=item;
     comparisons.push({...rest,date:last.date,weightRecord,repsRecord});
   }
   comparisons.sort((a,b)=>Number(b.weightRecord||b.repsRecord)-Number(a.weightRecord||a.repsRecord));
@@ -92,7 +110,8 @@ function draft(D,s){
   const items=entries.map(({exerciseId,sets,plan})=>{
     const settings=T.settings(context,exerciseId),base=plan||settings.prescription;
     // Do not turn warmups, drop sets or unclassified note rows into working targets.
-    const work=sets.filter(x=>x.type==='working');
+    const working=sets.filter(x=>x.type==='working');
+    const work=working.filter(x=>L.matchesMode(x,working.at(-1)));
     let minReps=Infinity,maxReps=0;
     for(const set of work)if(!set.complex&&Number.isInteger(set.reps)&&set.reps<=1000){
       minReps=Math.min(minReps,set.reps);
@@ -134,15 +153,15 @@ function view({D,s,E,I,S,cat,justFinished}){
   const comparison=x=>`<div class="rc-exercise">
     <strong>${E(cat(x.exerciseId)?.name)}</strong>
     <div>${E(M.kindName(x.kind))}${x.variant?' · '+E(x.variant):''} · 上次 ${E(x.date)}</div>
-    ${x.kind==='body'?'':metric('最高重量',x.previous.weight,x.weight,'kg',x.weightRecord)}
-    ${metric('单组最多',x.previous.reps,x.reps,'次',x.repsRecord)}
+    ${x.kind==='body'?'':metric(L.metric(x.kind),x.previous.weight,x.weight,'kg',x.weightRecord)}
+    ${x.sameLoad?x.sameLoad.map(r=>`${r.date===x.date?'':'<div>同重量上次 '+E(r.date)+'</div>'}${metric(L.prefix(x.kind)+r.weight+' kg',r.previous,r.reps,'次',r.record)}`).join(''):metric('单组最多',x.previous.reps,x.reps,'次',x.repsRecord)}
   </div>`;
   return `<section class="rc-card" aria-label="训练小结">
     <div class="rc-heading">
       <div><strong>${justFinished?'训练已保存':'训练小结'}</strong>
         <span>${I('clock-3',14)}${time}</span>
       </div>
-      ${justFinished?'<img class="rc-cat" src="cat.webp" alt="">':S('notebook',42)}
+      ${justFinished?`<img class="rc-cat" src="${Art.mascot(D)}" alt="">`:S('notebook',42)}
     </div>
     <div class="rc-stats${cardio.count?' has-cardio':''}">
       ${count||!cardio.count?stat(timing?.minutes==null?'—':timing.minutes||'&lt;1',cardio.count?'计时分钟':'分钟')+stat(count,'动作')+stat(sets,'总组数'):''}

@@ -1,12 +1,14 @@
 <resources>
+    <color name="mint_window">#DCEEDF</color>
+    <color name="mint_launcher">#13ABAC</color>
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
-        <item name="android:statusBarColor">#FFFAF3</item>
-        <item name="android:navigationBarColor">#FFFAF3</item>
+        <item name="android:statusBarColor">@color/mint_window</item>
+        <item name="android:navigationBarColor">@color/mint_window</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:colorAccent">#E75727</item>
-        <item name="android:windowBackground">#FFFAF3</item>
+        <item name="android:colorAccent">#225851</item>
+        <item name="android:windowBackground">@color/mint_window</item>
     </style>
 </resources>

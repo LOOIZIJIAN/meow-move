@@ -51,7 +51,7 @@ function weeklyCard({D,I}){
         <i><i style="width:${Math.min(total/target*100,100)}%"></i></i>
         <em>${target>total?'还差 '+(target-total)+' 次达成目标':'本周目标已达成！'}</em>
       </button>
-      <img class="mf-hero-cat" src="cat.webp" alt="举哑铃的运动猫咪">
+      <img class="mf-hero-cat" src="${global.MeowArt.mascot(D)}" alt="举哑铃的运动猫咪">
     </div>
     <div class="week-days">${dates.map(d=>`<button data-journal-date="${d.date}" ${d.today?'aria-current="date"':''} aria-label="${d.month}月${d.day}日，周${d.weekday}，${d.count} 次训练">
       <small>${d.today?'今天':'周'+d.weekday}</small><b>${d.day}</b>${d.count?'<i></i>':''}
@@ -79,8 +79,9 @@ function planSelector({D,u,E,I,S,tint}){
       <div class="aero-start-row"><button class="mf-primary dash-start" data-action="start">${I('play',18)}继续训练</button>${cardioButton(D,I)}</div>
     </section>`;
   }
+  const symbols=['dumbbell','biceps-flexed','footprints'];
   const tiles=plans.map((p,i)=>`<button class="pick-plan ${tint(p.muscles[0])}" data-plan="${i}" aria-pressed="${chosen===i}">
-      <span>${S(global.MeowArt.group(p.muscles),54)}</span>
+      <span>${split==='three'&&global.MeowArt.theme(D)==='mint'?I(symbols[i],20):S(global.MeowArt.group(p.muscles),54)}</span>
       <strong>${p.name}</strong>
       ${split==='three'?`<small>${p.muscles.join(' · ')}</small>`:''}
       ${chosen===i?`<i>${I('check',13)}</i>`:''}
