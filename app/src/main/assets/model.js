@@ -135,17 +135,66 @@ function loads(sessions,eid,kind,variant=''){
   for(const x of e.sets)if(x.kind===kind&&(x.variant||'')===variant&&Training.comparable(x))weights.add(x.weight);
  return [...weights];
 }
-function series(state,eid,kind='recorded',variant='',metric='weight',load=null){
- if(metric==='reps'&&L.special(kind)&&load==null)load=loads([...state.sessions].sort((a,b)=>b.date.localeCompare(a.date)),eid,kind,variant)[0];
+function trendSets(session,eid,kind,variant){
+ return session.exercises.filter(e=>e.exerciseId===eid).flatMap(e=>e.sets)
+  .filter(x=>x.kind===kind&&(x.variant||'')===variant&&Training.comparable(x)&&x.reps>0);
+}
+// The highest rep target reached in every session keeps the initial chart comparable.
+function repTargets(sessions,eid,kind,variant=''){
+ const levels=new Set();
+ let common=null,count=0,highest=0;
+ for(const s of sessions){
+  let max=0;
+  for(const x of trendSets(s,eid,kind,variant)){
+   levels.add(x.reps);
+   max=Math.max(max,x.reps);
+  }
+  if(max){
+   count++;
+   highest=Math.max(highest,max);
+   common=common===null?max:Math.min(common,max);
+  }
+ }
+ // Offer familiar targets even when the actual sets jump from e.g. 7 to 9.
+ // For unusually long sets, add their observed counts without building a huge picker.
+ for(let i=1;i<=Math.min(20,highest);i++)levels.add(i);
+ return {levels:[...levels].sort((a,b)=>a-b),common,count};
+}
+// Compare complete sets before rounding. Never combine a heaviest weight and
+// a rep count taken from different sets. Prefer the heavier set on a tie.
+function bestSet(sets,metric){
+ let best=null,count=0;
+ for(const {weight,reps} of sets){
+  if(weight<=0||(metric==='e1rm'&&reps>L.estimateRepLimit))continue;
+  const value=metric==='e1rm'?weight*36/(37-reps):weight*reps; // Brzycki or single-set volume
+  if(!Number.isFinite(value))continue;
+  count++;
+  if(!best||value>best.value||(value===best.value&&weight>best.weight))best={value,weight,reps};
+ }
+ return best&&{...best,value:Number(best.value.toFixed(metric==='e1rm'?1:2)),sets:count};
+}
+function series(state,eid,kind='recorded',variant='',metric='weight',filter=null){
+ const paired=metric==='e1rm'||metric==='volume';
+ if(paired&&!L.supportsEstimate(kind))return [];
+ if(metric==='totalReps'&&kind!=='body')return [];
+ if(metric==='target'&&(!L.special(kind)||!Number.isInteger(filter)||filter<1))return [];
+ if(metric==='reps'&&L.special(kind)&&filter==null)filter=loads([...state.sessions].sort((a,b)=>b.date.localeCompare(a.date)),eid,kind,variant)[0];
  return [...state.sessions].sort((a,b)=>a.date.localeCompare(b.date)||(a.endedAt||0)-(b.endedAt||0)).map(s=>{
-  const sets=s.exercises.filter(e=>e.exerciseId===eid).flatMap(e=>e.sets).filter(x=>
-   (metric!=='reps'||!L.special(kind)||x.weight===load)&&x.kind===kind&&(x.variant||'')===variant&&
-   Training.comparable(x)&&(kind==='body'||x.unit==='kg')&&x.reps!=null);
-  if(!sets.length||(kind==='body'&&metric!=='reps'))return null;
+  let sets=trendSets(s,eid,kind,variant);
+  if(metric==='target')sets=sets.filter(x=>x.reps>=filter);
+  if(metric==='reps'&&L.special(kind))sets=sets.filter(x=>x.weight===filter);
+  if(!sets.length)return null;
+  const base={date:s.date,sessionId:s.id};
+  if(paired){
+   const best=bestSet(sets,metric);
+   return best&&{...base,...best};
+  }
+  if(metric==='totalReps')return {...base,sets:sets.length,value:sets.reduce((n,x)=>n+x.reps,0),bestReps:Math.max(...sets.map(x=>x.reps))};
+  if(kind==='body'&&metric!=='reps')return null;
   const value=metric==='reps'?Math.max(...sets.map(x=>x.reps)):sets.reduce((w,x)=>L.best(kind,x.weight,w),null);
   if(value==null)return null;
-  const point={date:s.date,value,sets:sets.length,sessionId:s.id};
-  if(metric==='weight'&&L.special(kind))point.reps=Math.max(...sets.filter(x=>x.weight===value).map(x=>x.reps));
+  const point={...base,value,sets:sets.length};
+  if((metric==='weight'||metric==='target')&&L.special(kind))point.reps=Math.max(...sets.filter(x=>x.weight===value).map(x=>x.reps));
   return point;
  }).filter(Boolean);
 }
@@ -206,6 +255,6 @@ function label(s){const t=String(s?.title||'').replace(/\d{1,4}[\/.\-]\d{1,2}[\/
 function rename(state,eid,name,now=Date.now()){const e=state.catalog.find(x=>x.id===eid);if(!e)throw Error('没有这个动作');const next=String(name??'').trim();if(!next)throw Error('请填写动作名称');if(next.length>100)throw Error('动作名称最多100个字');if(state.catalog.some(x=>x.id!==eid&&norm(x.name)===norm(next)))throw Error('已有同名动作，请换一个名字');if(next===e.name)return false;e.name=next;e.renamedAt=now;return true;}
 // The same id with a different name is a rename on one device; the newer rename wins.
 function merge(state,incoming,{restorePreferences=true}={}){validate(incoming);const out=clone(state);let added=0,updated=0;for(const c of incoming.catalog){const old=out.catalog.find(e=>e.id===c.id);if(old&&norm(old.name)!==norm(c.name)&&(c.renamedAt||0)>(old.renamedAt||0)){old.name=c.name;old.renamedAt=c.renamedAt;}if(!old)out.catalog.push(clone(c));}for(const s of incoming.sources)if(!out.sources.some(x=>x.id===s.id||x.raw===s.raw))out.sources.push(clone(s));for(const s of incoming.sessions){const at=out.sessions.findIndex(x=>x.id===s.id);if(at<0&&out.active?.id!==s.id){out.sessions.push(clone(s));added++;}else if(at>=0&&lastChanged(s)>lastChanged(out.sessions[at])){out.sessions[at]=clone(s);updated++;}}if(!out.active&&incoming.active&&!out.sessions.some(s=>s.id===incoming.active.id))out.active=clone(incoming.active);out.goals=Goals.merge(out.goals,incoming.goals);Training.merge(out,incoming);Edit.merge(out,incoming);if(!out.aiPlan||(incoming.aiPlan?.changedAt||0)>(out.aiPlan.changedAt||0))out.aiPlan=incoming.aiPlan?clone(incoming.aiPlan):out.aiPlan;if(restorePreferences)out.preferences=clone(incoming.preferences);validate(out);return {state:out,added,updated};}
-const api={changeKind,bodyPeers,correctPeers,loads,Cardio,saveCardio,removeCardio,MUSCLES,SPLITS,blank,clone,hash,id,day,norm,exerciseId,parseSet,parseNote,addNote,latest,draft,begin,select,complete,finish,rename,timing,label,weekStart,weekly,stats,series,choices,kindName,setText,exportMarkdown,exportCsv,validate,merge};
+const api={changeKind,bodyPeers,correctPeers,loads,repTargets,Cardio,saveCardio,removeCardio,MUSCLES,SPLITS,blank,clone,hash,id,day,norm,exerciseId,parseSet,parseNote,addNote,latest,draft,begin,select,complete,finish,rename,timing,label,weekStart,weekly,stats,series,choices,kindName,setText,exportMarkdown,exportCsv,validate,merge};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else global.MeowModel=api;
 })(typeof window!=='undefined'?window:globalThis);

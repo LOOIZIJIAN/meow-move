@@ -162,7 +162,7 @@ function profile(){
   <h2 class="pref-title">数据管理</h2>
   ${group('cloud','t-back','自动备份',(b.connected?folder:'Google Drive 或本机文件')+' · '+backupState,backup)}
   ${group('database','t-leg','动作整理与恢复','动作库、历史版本与本机快照',recovery)}
-  <div class="mf-preview-notice">喵练 3.3.0 · 离线训练日志<br>训练数据保存在手机上，只备份到你选择的位置。</div>`);
+  <div class="mf-preview-notice">喵练 3.4.0 · 离线训练日志<br>训练数据保存在手机上，只备份到你选择的位置。</div>`);
 }
 function dialog(){if(!u.modal)return '';let title='',body='';
  if(u.modal.startsWith('cardio'))({title,body}=cardio.dialog());
@@ -261,7 +261,7 @@ function render(keepScroll=true){
 function draw(){Trends.draw(root);}
 new ResizeObserver(draw).observe(root);
 function route(v){capture();try{if(D.active)write();}catch(e){toast(e.message);return;}const back=v==='history'&&u.route==='detail',trendBack=v==='trend'&&u.route==='detail';
- if(v==='trend'&&!trendBack){u.trendExercise=null;u.trendLoad=null;u.point=null;}
+ if(v==='trend'&&!trendBack){u.trendExercise=null;u.trendLoad=null;u.point=null;u.trendTarget=null;u.trendMethod=null;u.trendHelp=false;}
  if(v==='detail'&&u.route==='history')u.journalScroll=window.scrollY;
  if(v!=='detail')u.justFinished=null;
  if(v==='history'&&u.route!=='detail')u.from=u.to='';
@@ -439,7 +439,9 @@ root.addEventListener('click',event=>{
  if(b.dataset.editSession){const sid=b.dataset.editSession,eid=b.dataset.editExercise,index=Number(b.dataset.editIndex),active=D.active?.id===sid,session=active?D.active:D.sessions.find(s=>s.id===sid);const entry=session.exercises.find(e=>e.exerciseId===eid);
  u.edit={sid,eid,index,active,peers:M.bodyPeers(entry,index).length,value:M.clone(entry.sets[index])};u.modal='edit';render();return;}
  if(b.dataset.costume){const need={classic:0,star:20,crown:50}[b.dataset.costume];if(D.sessions.length>=need&&mutate(()=>D.preferences.costume=b.dataset.costume,true))render();return;}
- if(b.dataset.metric){u.point=null;u.metric=b.dataset.metric;render();return;}
+ if(b.hasAttribute('data-trend-help')){u.trendHelp=!u.trendHelp;render();return;}
+ if(b.dataset.trendMethod){u.point=null;u.trendMethod=b.dataset.trendMethod;render();return;}
+ if(b.dataset.metric){u.point=null;u.trendHelp=false;u.metric=b.dataset.metric;render();return;}
  if(b.dataset.exportSingle){const s=D.sessions.find(s=>s.id===b.dataset.exportSingle),one={...D,sessions:[s],goals:[]};deliver(`meow-training-${s.date}.md`,'text/markdown',M.exportMarkdown(one,s.date,s.date),true);return;}
  if(XU.click(b))return;
  const handler=handlers[b.dataset.action];if(handler)try{handler();}catch(e){toast(e.message||'操作失败，请重试');}
@@ -478,8 +480,15 @@ root.addEventListener('change',ev=>{const t=ev.target;
  if(t.hasAttribute('data-pref-haptics')){if(mutate(()=>D.preferences.haptics=t.checked,true)){render();if(t.checked)window.MeowFeel?.haptic('confirm');}return;}
  if(t.hasAttribute('data-rest-sound')){if(mutate(()=>D.preferences.restSound=t.checked,true))render();return;}
  if(t.hasAttribute('data-rest')){if(mutate(()=>{D.active.draft.restSec=Number(t.value);T.configure(D,current().id,{restSec:Number(t.value)});const e=D.active.exercises.find(e=>e.exerciseId===current().id);if(e.plan)e.plan.restSec=Number(t.value);}))render();}if(t.dataset.date){dateScope()[t.dataset.date]=t.value;u.point=null;u.journalLimit=30;render();}if(t.hasAttribute('data-goal')){const n=Number(t.value);if(Number.isInteger(n)&&n>=1&&n<=7){if(mutate(()=>D.preferences.weeklyGoal=n,true))render();}else{toast('每周目标请选择1至7次');render();}}
+ if(t.hasAttribute('data-trend-target')){u.trendTarget=Number(t.value);u.point=null;render();return;}
  if(t.hasAttribute('data-trend-load')){u.trendLoad=Number(t.value);u.point=null;render();return;}
- if(t.hasAttribute('data-trend-exercise')){u.trendLoad=null;u.point=null;u.trendExercise=t.value;u.trendChoice=0;render();}if(t.hasAttribute('data-trend-choice')){u.trendLoad=null;u.point=null;u.trendChoice=Number(t.value);render();}if(t.id==='edit-kind'){
+ if(t.hasAttribute('data-trend-exercise')||t.hasAttribute('data-trend-choice')){
+   u.trendLoad=null;u.point=null;u.trendTarget=null;u.trendMethod=null;u.trendHelp=false;
+   if(t.hasAttribute('data-trend-exercise')){u.trendExercise=t.value;u.trendChoice=0;}
+   else u.trendChoice=Number(t.value);
+   render();return;
+ }
+ if(t.id==='edit-kind'){
    const weight=root.querySelector('#edit-weight'),batch=root.querySelector('#load-batch'),original=u.edit.value;
    weight.disabled=t.value==='body';
    if(t.value===original.kind)weight.value=original.weight??'';

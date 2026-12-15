@@ -239,7 +239,22 @@ html, #meow-product {background:#fffaf3}
 #meow-product .mf-app .trend-chart .mf-picker-trigger{margin:6px 0 8px;min-height:44px}
 #meow-product .mf-app .trend-chart .mf-trend-pick .mf-tile{margin:0 0 8px}
 #meow-product .mf-app .trend-chart .mf-type-row{margin:6px 0 12px}
-#meow-product .mf-app .trend-reading{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:800}
+#meow-product .mf-app .trend-chart .mf-type-row button{min-width:0;padding-inline:2px;font-size:clamp(11px,3.25vw,13px)}
+#meow-product .mf-app .trend-method{font-size:12px;color:var(--muted);line-height:1.6;font-weight:700;margin:-7px 0 0}
+#meow-product .mf-app .trend-method>div{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#meow-product .mf-app .trend-method button{display:flex;align-items:center;min-height:42px;gap:3px;color:inherit;font-size:12px;font-weight:800;padding:0}
+#meow-product .mf-app .trend-methods{display:flex;gap:clamp(8px,3.4vw,17px)}
+#meow-product .mf-app .trend-methods [aria-pressed=true]{color:var(--rose-ink);text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+#meow-product .mf-app .trend-method [data-trend-help]{flex:none;color:var(--rose-ink)}
+#meow-product .mf-app .trend-method [aria-expanded=true] svg{transform:rotate(180deg)}
+#meow-product .mf-app .trend-method .mf-picker-trigger{width:auto;min-width:0;flex:1;margin:0;padding:0 8px!important;font-size:12px}
+#meow-product .mf-app .trend-method p{margin:3px 0 8px}
+#meow-product .mf-app .trend-method .trend-explain{border-radius:13px;background:var(--well);padding:10px 12px}
+#meow-product .mf-app .trend-method b{display:block;color:var(--ink);font-size:13px}
+#meow-product .mf-app .trend-method p b{margin:5px 0}
+#meow-product .mf-app .trend-basis{display:flex;justify-content:space-between;gap:4px 8px;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--muted);margin:0 0 6px}
+#meow-product .mf-app .trend-basis b{white-space:nowrap;font-weight:850;color:var(--ink)}
+#meow-product .mf-app .trend-reading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0 4px;font-size:14px;font-weight:800}
 #meow-product .mf-app .trend-reading strong{font-size:34px;font-weight:950}
 #meow-product .mf-app .trend-reading small{font-size:12px;color:var(--rose-ink)}
 #meow-product .mf-app .trend-chart .mf-chart{display:block;cursor:pointer;width:100%;margin:0 0 6px;height:auto}

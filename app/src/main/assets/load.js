@@ -9,6 +9,9 @@ const kinds=options.map(([kind])=>kind);
 const short=options.map(([kind],i)=>[kind,['原记录','总重量','单边','自重','辅助','负重'][i]]);
 const name=kind=>options.find(([k])=>k===kind)?.[1]||'未注明';
 const special=kind=>kind==='assisted'||kind==='weighted';
+// Counterweights and added plates alone do not describe the load on a bodyweight movement.
+const supportsEstimate=kind=>kind==='recorded'||kind==='total'||kind==='side';
+const estimateRepLimit=10;
 const prefix=kind=>kind==='assisted'?'辅助 ':kind==='weighted'?'负重 +':'';
 const matchesMode=(x,p)=>!p||(!special(x.kind)&&!special(p.kind))||
   (x.kind===p.kind&&(x.variant||'')===(p.variant||''));
@@ -40,6 +43,6 @@ function improvement(record,s){
   const reps=special(s.kind)?record.byLoad?.get(s.weight):record.reps;
   return reps!=null&&s.reps>reps?{weight:false,gain:s.reps-reps}:null;
 }
-const api={matchesMode,options,kinds,short,name,special,prefix,field,metric,help,valid,better,best,key,update,improvement};
+const api={matchesMode,options,kinds,short,name,special,supportsEstimate,estimateRepLimit,prefix,field,metric,help,valid,better,best,key,update,improvement};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else global.MeowLoad=api;
 })(typeof window!=='undefined'?window:globalThis);

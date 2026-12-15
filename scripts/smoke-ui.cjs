@@ -191,9 +191,24 @@ async function workout(browser, width, height) {
 
   await tap('[data-route=trend]');
   await tap('[data-period="30"]');
+  await tap('[data-metric=combined]');
+  assert.equal(await find('.trend-reading strong').innerText(), '70');
+  assert.match(await find('.trend-basis').innerText(), /52\.5 kg × 10 次/);
+  await tap('[data-trend-help]');
+  assert.match(await find('.trend-method').innerText(), /52\.5 × 36 ÷ \(37 − 10\) ≈ 70 kg/);
+  await check('Estimated one-rep max');
+  await tap('[data-trend-help]');
+  await tap('[data-trend-method=volume]');
+  assert.equal(await find('.trend-reading strong').innerText(), '525');
+  await tap('[data-trend-method=e1rm]');
   await tap('[data-progress-detail]');
   await action('detailBack');
   assert.equal(await find('[data-period="30"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await find('[data-metric=combined]').getAttribute('aria-pressed'), 'true');
+  await tap('[data-metric=reps]');
+  assert.equal(await find('.trend-reading strong').innerText(), '10');
+  await tap('[data-metric=weight]');
+  assert.equal(await find('.trend-reading strong').innerText(), '52.5');
   await check('Trend');
 
   await tap('[data-route=home]');
@@ -253,6 +268,18 @@ async function workout(browser, width, height) {
   const corrected = (await state()).sessions.at(-1).exercises[0].sets;
   assert.deepEqual(corrected.map(s => [s.kind, s.weight, s.reps]),
     [['assisted', 22.5, 8], ['assisted', 22.5, 8]]);
+  await tap('[data-route=trend]');
+  const dipId = (await state()).catalog.find(e => e.name === '双杠臂屈伸').id;
+  await tap('[data-trend-exercise] + button');
+  await tap(`[data-picker-value="${dipId}"]`);
+  await tap('[data-metric=combined]');
+  assert.equal(await find('[data-trend-target]').inputValue(), '8');
+  assert.equal(await find('.trend-reading strong').innerText(), '22.5');
+  assert.equal(await find('[data-trend-method=e1rm]').count(), 0);
+  await tap('[data-trend-target] + button');
+  await tap('[data-picker-value="6"]');
+  await check('Assisted minimum reps');
+  await tap('[data-progress-detail]');
   await action('recapRepeat');
   assert.equal((await state()).active.draft.kind, 'assisted');
   await tap('[data-kind=weighted]');
