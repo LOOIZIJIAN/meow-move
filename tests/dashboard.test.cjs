@@ -116,12 +116,13 @@ test('all built-in movements and a custom exercise have a combined view based on
   }
 });
 
-test('high reps use one volume scale for the entire curve and do not double single-side weights',()=>{
+test('high reps compare reps at a fixed weight by default, volume remains available without doubling side loads',()=>{
   const s=(id,n)=>benchSession(id,n,benchSet(12.5,n,{kind:'side'}),benchSet(40,15,{kind:'side',type:'drop'}));
   const data=[s('latest',14),s('prior',8)],choice={kind:'side'};
   const view=method=>Trends.progress(data,'bench',choice,'combined',method);
-  assert.equal(view().metric,'volume');
-  assert.deepEqual(view().points.map(p=>[p.value,p.weight,p.reps]),[[100,12.5,8],[175,12.5,14]]);
+  assert.equal(view().metric,'performance');
+  assert.deepEqual(view().points.map(p=>p.value),[0,75]);
+  assert.deepEqual(view('volume').points.map(p=>[p.value,p.weight,p.reps]),[[100,12.5,8],[175,12.5,14]]);
   assert.equal(view('e1rm').skipped,1);
   assert.deepEqual(view('e1rm').points.map(p=>p.sessionId),['prior']);
   assert.equal(Trends.progress([data[1]],'bench',choice,'combined').metric,'e1rm');
@@ -136,7 +137,11 @@ test('assistance and extra plates compare opposite weight directions at the same
     const data=[benchSession('a',1,set(25,7),set(20,4)),benchSession('b',2,
       set(20,9),set(20,11),set(25,9),set(25,10),set(15,3),set(35,5),
       set(5,15,{variant:'other'}),set(50,14,{type:'warmup'}))];
-    const view=n=>Trends.progress(data,'bench',{kind},'combined',null,n);
+    const auto=Trends.progress(data,'bench',{kind},'combined');
+    assert.equal(auto.metric,'performance');
+    assert.equal(auto.points[1].target,7);
+    assert.equal(auto.points[1].value,kind==='assisted'?20:42.9);
+    const view=n=>Trends.progress(data,'bench',{kind},'combined','target',n);
     assert.equal(view().target,7);
     assert.ok(view().levels.includes(8));
     assert.equal(view().points.length,2);

@@ -63,6 +63,7 @@ function markdown(state,goals=state.goals||[],today=day()){
  const rows=['## 力量目标与自动追踪','达成标准：器械辅助不超过目标值，其他重量达到目标值，且单组次数不少于目标次数；不使用估算最大力量。', '目标追踪使用截至今天的全部已保存记录（含训练中已保存的组），训练日志的导出日期筛选不影响目标状态。'];
  for(const g of goals.filter(g=>!g.archived)){const p=progress(state,g,today),names=g.exerciseIds.map(id=>state.catalog.find(e=>e.id===id)?.name||id).join(' / ');
   rows.push(`\n### ${g.title}`,`部位：${g.muscle}；关联动作：${names}；重量方式：${L.name(g.kind)}；握法：${g.variant||'未标记'}`,`计划：${g.startDate} 至 ${g.deadline}；目标：${g.kind==='assisted'?'辅助不超过 ':L.prefix(g.kind)}${g.targetWeight} kg × ${g.targetReps} 次`, `当前最好实际成绩：${p.best?`${p.best.weight} kg × ${p.best.reps} 次（${p.best.date}${p.best.active?'，本次训练中已保存的组':''}）`:'暂无符合次数和重量方式的记录'}`,`状态：${p.attained?`已达成（${p.attained.date}${p.late?'，晚于截止日':''}）`:p.status==='overdue'?'已到期，尚未达成':p.status==='scheduled'?'尚未开始':'进行中'}；目标重量进度：${p.percent===null?'未知':p.percent+'%'}；还差：${p.gap===null?'未知':p.gap+' kg'}`,`自动关联全部历史同部位训练：${p.sessions} 次；计划开始后的同部位训练：${p.planSessions} 次 / ${p.planSets} 组；符合目标规则的训练日：${p.goalDays} 天`, '阶段里程碑：'+p.milestones.map(m=>`${m.weight} kg × ${g.targetReps} 次，计划 ${m.date}，${m.reached?'实际达成 '+m.reached.date:'待达成'}`).join('；'));
+  if(!p.best&&p.otherKinds.length)rows.push('重量方式不一致。目标使用「'+L.name(g.kind)+'」，另有「'+p.otherKinds.map(L.name).join('、')+'」记录。请核对器械、单边与总重后再调整目标。');
   if(p.requiredPerWeek!==null&&!p.attained)rows.push(`按剩余日历时间均分差距：${p.requiredPerWeek} kg / 周（仅作目标进度参考，不是加重建议或达成预测）`);
   if(g.note)rows.push('计划备注：'+g.note);
  }

@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
     // API 28-32 uses a signature permission; the not-exported receiver flag starts at API 33.
     @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag")
     @Override public void onCreate(Bundle state){super.onCreate(state);
+        if (state != null) pendingExport = DocumentExport.restore(this, state.getBundle("pending-export"));
         web=new WebView(this);
         // WebView does not reliably inset its HTML viewport when padded directly.
         // Inset the parent instead so fixed controls and the keyboard share the safe viewport.
@@ -68,6 +69,92 @@ public class MainActivity extends Activity {
     private void notice(String message){try{event(new JSONObject().put("type","notice").put("message",message));}catch(Exception ignored){}}
     private String error(Exception e){try{return new JSONObject().put("ok",false).put("error",e.getMessage()==null?"操作失败":e.getMessage()).toString();}catch(Exception ignored){return "{\"ok\":false}";}}
     private void picker(String action,String mime,int request,String name){Intent i=new Intent(action);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(mime);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);if(name!=null)i.putExtra(Intent.EXTRA_TITLE,name);if(request==IMPORT)i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);try{startActivityForResult(i,request);}catch(Exception e){notice("手机没有可用的文件选择器");}}
+    private DocumentExport pendingExport;
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        if (pendingExport != null) out.putBundle("pending-export", pendingExport.state());
+    }
+
+    private void exportNotice(String message) {
+        // The result may arrive before the WebView has loaded after process recreation.
+        runOnUiThread(() -> Toast.makeText(getApplicationContext(), message, Toast.LENGTH_LONG).show());
+    }
+
+    private void chooseExportDestination(DocumentExport file) {
+        if (pendingExport != null || isFinishing() || isDestroyed()) {
+            file.discard();
+            exportNotice("请先完成上一次保存，再重新导出");
+            return;
+        }
+        pendingExport = file;
+        Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType(file.mime)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                .putExtra(Intent.EXTRA_TITLE, file.name);
+        try {
+            startActivityForResult(create, EXPORT);
+        } catch (RuntimeException e) {
+            pendingExport = null;
+            exportFailed(file);
+        }
+    }
+
+    private void exportFailed(DocumentExport file) {
+        if (!file.ready()) {
+            file.discard();
+            exportNotice("临时文件已失效，原记录仍保留，请重新导出");
+            return;
+        }
+        if (isFinishing() || isDestroyed()) {
+            file.discard();
+            exportNotice("未能确认导出文件内容，请重新导出");
+            return;
+        }
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
+                .setTitle("无法确认文件已完整保存")
+                .setMessage("请检查保存位置和可用空间。空文件无法使用，原训练记录仍在喵练中。")
+                .setNegativeButton("取消", (d, w) -> file.discard())
+                .setOnCancelListener(d -> file.discard())
+                .setPositiveButton("重选位置", (d, w) -> chooseExportDestination(file));
+        if (Build.VERSION.SDK_INT >= 29) {
+            dialog.setNeutralButton("另存到下载", (d, w) -> saveExport(file, null));
+        }
+        dialog.show();
+    }
+
+    // A null destination here is only used for an explicit "save to Downloads" action.
+    private void saveExport(DocumentExport file, Uri destination) {
+        ContentResolver resolver = getContentResolver();
+        DocumentExport.IO.execute(() -> {
+            try {
+                if (destination != null) file.save(resolver, destination);
+                else file.download(resolver);
+            } catch (IOException | RuntimeException failed) {
+                runOnUiThread(() -> exportFailed(file));
+                return;
+            }
+            file.discard();
+            exportNotice((destination == null ? "已保存到下载" : "已保存导出文件") + " · " + file.bytes + " 字节");
+        });
+    }
+
+    private void finishExport(int result, Intent intent) {
+        DocumentExport file = pendingExport;
+        pendingExport = null;
+        if (result != RESULT_OK) {
+            if (file != null) file.discard();
+            return;
+        }
+        if (file == null) {
+            exportNotice("导出任务已中断，请重新导出");
+            return;
+        }
+        Uri destination = DocumentExport.destination(intent);
+        if (destination == null) exportFailed(file);
+        else saveExport(file, destination);
+    }
+
     private final class Bridge {
         @JavascriptInterface public void setMintTheme(boolean mint){runOnUiThread(()->applyTheme(mint));}
         @JavascriptInterface public String load(){try{return Store.get(MainActivity.this).load();}catch(Exception e){return error(e);}}
@@ -81,12 +168,47 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void backupNow(){Backup.changed(MainActivity.this);Backup.kick(MainActivity.this);notice("正在更新备份文件");}
         @JavascriptInterface public void disconnectBackup(){Backup.disconnect(MainActivity.this);notice("已停止自动备份，原备份文件仍保留");}
         @JavascriptInterface public void importFile(){runOnUiThread(()->picker(Intent.ACTION_OPEN_DOCUMENT,"*/*",IMPORT,null));}
-        @JavascriptInterface public void export(String name,String mime,String contents,boolean share){
-            if(!name.matches("[A-Za-z0-9._-]+")||contents.length()>20*1024*1024)return;
-            try{File dir=new File(getCacheDir(),"exports");dir.mkdirs();File f=new File(dir,name);try(FileOutputStream out=new FileOutputStream(f)){out.write(contents.getBytes(StandardCharsets.UTF_8));}
-                if(share)runOnUiThread(()->{Uri uri=Uri.parse("content://app.meowmove.exports/"+name);Intent i=new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);i.setClipData(ClipData.newRawUri(name,uri));startActivity(Intent.createChooser(i,"导出训练记录"));});
-                else{getSharedPreferences("export",MODE_PRIVATE).edit().putString("path",f.getAbsolutePath()).putString("mime",mime).apply();runOnUiThread(()->picker(Intent.ACTION_CREATE_DOCUMENT,mime,EXPORT,name));}
-            }catch(Exception e){notice("导出失败，请重试");}
+        @JavascriptInterface public boolean supportsDownloads(){return Build.VERSION.SDK_INT >= 29;}
+        @JavascriptInterface public void saveToDownloads(String name, String mime, String contents) {
+            sendDocument(name, mime, contents, false, true);
+        }
+        @JavascriptInterface public void export(String name, String mime, String contents, boolean share) {
+            sendDocument(name, mime, contents, share, false);
+        }
+        private void sendDocument(String name, String mime, String contents, boolean share, boolean downloads) {
+            if (name == null || !name.matches("[A-Za-z0-9._-]+") || name.contains("..") ||
+                    contents == null || contents.isEmpty()) {
+                exportNotice("导出内容无效，请重新导出");
+                return;
+            }
+            byte[] data = contents.getBytes(StandardCharsets.UTF_8);
+            if (data.length > 20 * 1024 * 1024) {
+                exportNotice("导出文件超过 20 MB，请缩短日期范围");
+                return;
+            }
+            try {
+                if (share) {
+                    File dir = new File(getCacheDir(), "exports");
+                    if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("No share directory");
+                    File f = new File(dir, name);
+                    try (FileOutputStream out = new FileOutputStream(f)) {
+                        out.write(data);
+                    }
+                    runOnUiThread(() -> {
+                        Uri uri = Uri.parse("content://app.meowmove.exports/" + name);
+                        Intent i = new Intent(Intent.ACTION_SEND).setType(mime)
+                                .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        i.setClipData(ClipData.newRawUri(name, uri));
+                        startActivity(Intent.createChooser(i, "导出训练记录"));
+                    });
+                } else {
+                    DocumentExport file = DocumentExport.prepare(getApplicationContext(), name, mime, data);
+                    if (downloads) saveExport(file, null);
+                    else runOnUiThread(() -> chooseExportDestination(file));
+                }
+            } catch (IOException | RuntimeException e) {
+                exportNotice("无法准备导出文件，请检查可用空间后重试");
+            }
         }
         @JavascriptInterface public boolean restNotified(String cycle){try{JSONObject timer=new JSONObject(Store.get(MainActivity.this).load()).optJSONObject("restTimer");return timer!=null&&cycle.equals(timer.optString("cycleId"))&&timer.optBoolean("notified",false);}catch(Exception ignored){return false;}}
         @JavascriptInterface public void keepScreenOn(boolean enabled){runOnUiThread(()->{if(enabled&&foreground)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);});}
@@ -117,12 +239,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void requestNotifications(){runOnUiThread(()->{if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},31);});}
         @JavascriptInterface public String recovery(){try{File f=new File(getFilesDir(),"recovery.json");return f.exists()?Store.read(new FileInputStream(f),20*1024*1024):"null";}catch(Exception e){return "null";}}
     }
-    @Override protected void onActivityResult(int request,int result,Intent intent){super.onActivityResult(request,result,intent);if(result!=RESULT_OK||intent==null||intent.getData()==null&&intent.getClipData()==null)return;
+    @Override protected void onActivityResult(int request,int result,Intent intent){super.onActivityResult(request,result,intent);
+        if(request==EXPORT){finishExport(result,intent);return;}
+        if(result!=RESULT_OK||intent==null||intent.getData()==null&&intent.getClipData()==null)return;
         if(request==BACKUP){Uri uri=intent.getData();int flags=intent.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             try{if((flags&Intent.FLAG_GRANT_WRITE_URI_PERMISSION)==0)throw new SecurityException();if((flags&Intent.FLAG_GRANT_READ_URI_PERMISSION)!=0)getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);else getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_WRITE_URI_PERMISSION);Backup.prefs(this).edit().putString("uri",uri.toString()).putBoolean("drive",uri.getAuthority()!=null&&uri.getAuthority().contains("com.google.android.apps.docs")).putString("name",name(uri)).putBoolean("pending",true).putString("error","").apply();Backup.schedule(this);Backup.kick(this);notice("自动备份已启用");}catch(Exception e){notice("该位置不支持持续写入，请重新选择备份文件");}
         }
         if(request==PLAN){Uri uri=intent.getData();try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);getSharedPreferences("plan",MODE_PRIVATE).edit().putString("uri",uri.toString()).putString("name",name(uri)).putString("error","").apply();readPlanFile(true);}catch(Exception e){notice("这个位置不能持续读取，请从 Google Drive 选择计划文件");}}
-        if(request==EXPORT){Uri uri=intent.getData();String path=getSharedPreferences("export",MODE_PRIVATE).getString("path","");Backup.IO.execute(()->{try(InputStream in=new FileInputStream(path);OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException();byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);notice("已保存导出文件");}catch(Exception e){notice("文件未保存，请重试");}});}
         if(request==IMPORT){ArrayList<Uri> uris=new ArrayList<>();if(intent.getClipData()!=null){for(int n=0;n<Math.min(100,intent.getClipData().getItemCount());n++)uris.add(intent.getClipData().getItemAt(n).getUri());}else uris.add(intent.getData());Backup.IO.execute(()->{try{JSONArray files=new JSONArray();for(Uri uri:uris){String text=Store.read(getContentResolver().openInputStream(uri),20*1024*1024);byte[] digest=MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));StringBuilder h=new StringBuilder();for(byte v:digest)h.append(String.format("%02x",v));files.put(new JSONObject().put("name",name(uri)).put("text",text).put("id","note-"+h));}event(new JSONObject().put("type","import").put("files",files));}catch(Exception e){notice("无法读取文件，请选择 Markdown 笔记或喵练 JSON 备份");}});}
     }
     private void readPlanFile(boolean fresh){SharedPreferences p=getSharedPreferences("plan",MODE_PRIVATE);String uri=p.getString("uri","");if(uri.isEmpty())return;

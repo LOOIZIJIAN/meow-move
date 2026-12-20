@@ -14,10 +14,17 @@ const pressed=(sel)=>[...c.root.querySelectorAll(sel+'[aria-pressed=true]')];
 function init(ctx){c=ctx;}
 
 // Exercise settings: muscle and weight mode on top of the 2.0 form, tidy actions below it.
-function settingsTop(eid){const e=cat(eid);if(!e)return '';return `<span class="mx-label">部位</span>${chips('data-mx-muscle',M.MUSCLES.map(m=>[m,m]),e.muscle)}<span class="mx-label">重量方式（新建一组时默认）</span>${chips('data-mx-kind',KIND,e.defaultKind||'recorded')}<p class="mf-small mx-note" data-mx-muscle-note hidden></p>`;}
+function secondaryMuscles(e){
+ const selected=window.MeowGroups.secondary(D(),e);
+ return `<details class="group-settings"><summary>协同肌群 · 可多选</summary>
+  <p class="mf-small">选择这个动作还会练到的部位。只影响肌群进步，主练部位已自动计入。</p>
+  <div class="mf-filter-list mx-chips">${M.MUSCLES.map(m=>
+   `<button type="button" data-mx-secondary="${m}" aria-pressed="${selected.includes(m)}" ${m===e.muscle?'disabled':''}>${m}</button>`).join('')}</div></details>`;
+}
+function settingsTop(eid){const e=cat(eid);if(!e)return '';return `<span class="mx-label">部位</span>${chips('data-mx-muscle',M.MUSCLES.map(m=>[m,m]),e.muscle)}${secondaryMuscles(e)}<span class="mx-label">重量方式（新建一组时默认）</span>${chips('data-mx-kind',KIND,e.defaultKind||'recorded')}<p class="mf-small mx-note" data-mx-muscle-note hidden></p>`;}
 function settingsBottom(eid){const e=cat(eid);if(!e)return '';const n=X.used(D(),eid);
  return `<div class="mx-tools"><span class="mx-label">整理这个动作</span><button class="mf-secondary mx-wide" type="button" data-mx="mergePick">${S('repeat',26)}合并到另一个动作…</button><button class="mf-secondary mx-wide" type="button" data-mx="archive">${S('books',26)}${e.archived?'恢复到动作列表':'归档（不再出现在列表里）'}</button><button class="mx-danger" type="button" data-mx="removeExercise" ${n?'disabled':''}>${I('trash-2',16)}删除动作</button><p class="mf-small">${n?`已经记录过 ${n} 组，不能直接删除；先合并或归档。`:'从没记录过，可以删除。'}</p></div>`;}
-function settingsValues(){const m=pressed('[data-mx-muscle]')[0],k=pressed('[data-mx-kind]')[0];return {muscle:m?.dataset.mxMuscle,defaultKind:k?.dataset.mxKind};}
+function settingsValues(){const m=pressed('[data-mx-muscle]')[0],k=pressed('[data-mx-kind]')[0];return {muscle:m?.dataset.mxMuscle,defaultKind:k?.dataset.mxKind,secondaryMuscles:pressed('[data-mx-secondary]').map(b=>b.dataset.mxSecondary)};}
 
 function mergeList(eid){const e=cat(eid),q=M.norm(u().mxSearch||''),list=D().catalog.filter(x=>x.id!==eid&&!x.archived&&(!q||M.norm(x.name).includes(q))).sort((a,b)=>(b.muscle===e.muscle)-(a.muscle===e.muscle)||X.used(D(),b.id)-X.used(D(),a.id));
  return `<p class="mf-small">「${E(e.name)}」的 ${X.used(D(),eid)} 组会搬到你选的动作里，然后这个动作消失。目标和模板也跟着改。</p><input class="mf-search mx-search" data-mx-search type="search" placeholder="搜索动作" value="${E(u().mxSearch||'')}"><div class="mx-list">${list.slice(0,60).map(x=>`<button class="mx-row" type="button" data-mx-into="${E(x.id)}"><span class="mf-tile ${tint(x.muscle)}">${S(ART.exercise(D(),x),26)}</span><span class="mx-copy"><b>${E(x.name)}</b><small>${x.muscle} · ${X.used(D(),x.id)} 组</small></span>${I('chevron-right',16)}</button>`).join('')||'<p class="mf-small">没有找到</p>'}</div>`;}
@@ -119,6 +126,13 @@ function tidyAct(key){const [kind,i]=key.split(':'),t=u().mxTidy,x=t?.[kind]?.[N
  if(ok){c.render();c.toast(msg);}}
 // Returns true when the button belonged to this module.
 function click(b){const d=b.dataset;
+ if(d.mxSecondary){b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'));return true;}
+ if(d.mxMuscle){
+  for(const option of c.root.querySelectorAll('[data-mx-secondary]')){
+   option.disabled=option.dataset.mxSecondary===d.mxMuscle;
+   if(option.disabled)option.setAttribute('aria-pressed','false');
+  }
+ }
  if(d.mxMuscle||d.mxKind||d.mxSessMuscle){const attr=d.mxMuscle?'data-mx-muscle':d.mxKind?'data-mx-kind':'data-mx-sess-muscle';
   if(attr==='data-mx-sess-muscle')b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'));
   else{for(const x of c.root.querySelectorAll(`[${attr}]`))x.setAttribute('aria-pressed',String(x===b));}
