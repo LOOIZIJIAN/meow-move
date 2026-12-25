@@ -29,8 +29,9 @@ async function workout(browser, width, height) {
   await page.goto(app);
   await page.evaluate(() => document.fonts.ready);
   await check('Home');
-  assert.equal(await find('body').getAttribute('data-theme'), 'mint');
-  assert.equal(await find('.mf-hero-cat').getAttribute('src'), 'mint-cat.webp');
+  assert.equal(await find('body').getAttribute('data-scheme'), 'dark');
+  assert.equal(await find('.dash-wordmark').innerText(),'Setlog');
+  assert.equal(await find('.activity-grid i').count(),84);
   assert.equal(await find('[data-journal-date]').count(), 7);
   await tap('[data-journal-date][aria-current=date]');
   assert.equal(await find('[data-journal-day][aria-current=date][aria-pressed=true]').count(), 1);
@@ -160,18 +161,18 @@ async function workout(browser, width, height) {
 
   await page.reload();
   const savedSessions = (await state()).sessions;
-  for (const theme of ['sunny', 'mint']) {
+  for (const theme of ['light', 'system', 'dark']) {
     await tap('[data-route=profile]');
     const palette = '[data-pref-group=palette]';
     await tap(palette + ' summary');
-    const option = `[data-theme-choice=${theme}]`;
+    const option = `[data-scheme-choice=${theme}]`;
     await tap(option);
     assert.equal(await find(option).getAttribute('aria-pressed'), 'true');
     assert.equal(await find(palette).evaluate(group => group.open), true);
     await check('Theme selector · ' + theme);
     await page.reload();
-    assert.equal(await find('body').getAttribute('data-theme'), theme);
-    assert.equal(await find('.mf-hero-cat').getAttribute('src'), theme === 'mint' ? 'mint-cat.webp' : 'cat.webp');
+    assert.equal(await find('body').getAttribute('data-scheme'),theme==='system'?'light':theme);
+    assert.equal(await find('.dash-wordmark').innerText(),'Setlog');
     assert.deepEqual((await state()).sessions, savedSessions);
     assert.equal((await state()).preferences.weeklyGoal, 4);
     await check('Home · ' + theme);

@@ -82,7 +82,7 @@ test('assistance best is the minimum while reps and RIR require identical assist
   assert.deepEqual(M.series(D,dip,'weighted').map(p=>p.value),[40]);
   assert.equal(T.analysis(D,dip,'weighted').volumes[0].value,480);
 });
-test('recap, celebration and rewards agree for more assistance, less assistance and same-setting rep records',()=>{
+test('recap and personal records agree for more assistance, less assistance and same-setting rep records',()=>{
   const D=state();
   D.preferences.weeklyGoal=7;
   add(D,'2000-01-01',[set(20,8)]);
@@ -98,8 +98,8 @@ test('recap, celebration and rewards agree for more assistance, less assistance 
   assert.equal(L.improvement(r,set(30,15)),null);
   assert.deepEqual(L.improvement(r,set(15,6)),{weight:true,gain:5});
   assert.deepEqual(L.improvement(r,set(20,9)),{weight:false,gain:1});
-  T.reward(D);
-  assert.deepEqual(D.pet.ledger.filter(t=>t.id.startsWith('pr:')).map(t=>t.date),[harder.date,more.date]);
+  const records=D.sessions.filter((s,i)=>T.personalRecord({...D,sessions:D.sessions.slice(0,i),active:s},dip,s.exercises[0].sets[0]));
+  assert.deepEqual(records.map(s=>s.date),[harder.date,more.date]);
 });
 test('assisted milestones descend and require sufficient reps at or below the chosen cap',()=>{
   const D=state();

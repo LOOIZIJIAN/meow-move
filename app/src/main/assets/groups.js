@@ -1,6 +1,7 @@
 (function(global){
 'use strict';
 const node=typeof module!=='undefined'&&module.exports;
+const R=node?require('./records.js'):global.MeowRecords;
 const M=node?require('./model.js'):global.MeowModel;
 const T=node?require('./training.js'):global.MeowTraining;
 const L=node?require('./load.js'):global.MeowLoad;
@@ -73,8 +74,9 @@ function compare(first,visit,kind){
   if(kind==='body'){
     base={reps:high(start)};now={reps:high(end)};metric='bestReps';
   }else{
-    const normal=L.supportsEstimate(kind);
-    const a=normal&&M.bestSet(start,'e1rm'),b=normal&&M.bestSet(end,'e1rm');
+    const normal=R.estimated(start[0]);
+    const estimation=sets=>normal&&M.bestSet(sets.filter(x=>x.reps>=2),'e1rm');
+    const a=estimation(start),b=estimation(end);
     if(a&&b){
       base={weight:a.weight,reps:a.reps};now={weight:b.weight,reps:b.reps};metric='e1rm';
     }else{
@@ -83,7 +85,7 @@ function compare(first,visit,kind){
       const representative=(sets,estimate)=>{
         if(!normal)return high(sets);
         if(estimate)return estimate.reps;
-        return qualifying(sets,L.estimateRepLimit+1,false).reps;
+        return sets.some(s=>s.reps>L.estimateRepLimit)?qualifying(sets,L.estimateRepLimit+1,false).reps:1;
       };
       target=Math.min(representative(start,a),representative(end,b));
       base=qualifying(start,target,kind==='assisted');
@@ -120,7 +122,8 @@ function scoreTrack({exercise,kind,variant,sessions}){
   // A common rep threshold can change the reference set for the current comparison.
   const first={date:points[0].date,sessionId:points[0].sessionId,...last.base};
   const flagged=sessions.filter(s=>s.sets.some(assistanceNote)).map(s=>s.date);
-  return {exercise,kind,variant,points,first,metric:last.metric,target:last.target,flagged,
+  const {form,rom,equipmentVariant}=sessions[0].sets[0];
+  return {exercise,kind,variant,form,rom,equipmentVariant,points,first,metric:last.metric,target:last.target,flagged,
     change:points.length>1?last.change:null};
 }
 function performance(sessions,eid,kind,variant=''){
@@ -201,14 +204,16 @@ function summarize(state,sessions,scope){
   const catalog=new Map(state.catalog.filter(e=>includes(state,e,scope)).map(e=>[e.id,e]));
   const tracks=new Map(),days=[];
   let sets=0,reps=0,volume=0,loaded=0,excluded=0;
-  const ordered=[...sessions].sort(timeOrder);
+  const reasons={},ordered=R.unique(state,sessions);
   for(const session of ordered){
     const day={sessionId:session.id,date:session.date,sets:0,reps:0,volume:0,loaded:0,updates:[]};
     for(const entry of session.exercises){
       const exercise=catalog.get(entry.exerciseId);
       if(!exercise)continue;
-      for(const s of entry.sets){
-        if(!valid(s)){excluded++;continue;}
+      for(const raw of entry.sets){
+        const why=R.reason(raw);
+        if(why){excluded++;reasons[why]=(reasons[why]||0)+1;continue;}
+        const s=R.normalized(raw,entry);
         day.sets++;day.reps+=s.reps;
         if(s.kind!=='body'&&s.kind!=='assisted'){
           day.volume+=s.weight*s.reps;day.loaded++;
@@ -233,7 +238,8 @@ function summarize(state,sessions,scope){
   const improved=items.filter(x=>x.count&&rounded(x.change)>0).length;
   const declined=items.filter(x=>x.count&&rounded(x.change)<0).length;
   const counts={improved,declined,flat:compared-improved-declined,pending:items.length-compared};
-  return {days,items,sets,reps,loaded,volume:loaded?rounded(volume,2):null,excluded,counts,compared,recent,
+  const trainingDays=new Set(days.map(x=>x.date)).size;
+  return {days,items,sets,reps,loaded,trainingDays,reasons,volume:loaded?rounded(volume,2):null,excluded,counts,compared,recent,
     change:days.at(-1)?.change??null};
 }
 
@@ -273,8 +279,8 @@ function setText(row,p){
   return L.prefix(row.kind)+fmt(p.weight)+' kg × '+p.reps;
 }
 const explanation=[
-  '同动作、重量方式和握法分别对比区间首次。普通重量两次都有合适的 1–10 次组时，比较最佳估算 1RM。若超过 10 次的组重量不低于候选组，则本次不估算。',
-  '不能估算时，用两次代表组中较低的次数作门槛，选达标最高重量。代表组优先取最佳估算组，无法估算则取高次数中最重的一组。辅助和额外负重按共同能达到的最高次数选达标重量。辅助减少算进步，达标重量相同比次数。自重看单组最多次数。训练容量和总次数单独统计。',
+  '同动作、重量方式和握法分别对比区间首次。普通重量两次都有合适的 2–10 次组时，比较最佳估算 1RM。若超过 10 次的组重量不低于候选组，则本次不估算。1 次是实测，部分行程或借力组不估算。',
+  '不能估算时，用两次代表组中较低的次数作门槛，选达标最高重量。代表组优先取最佳估算组，无法估算则按实际完成的组比较。辅助和额外负重按共同能达到的最高次数选达标重量。辅助减少算进步，达标重量相同比次数。自重看单组最多次数。训练容量和总次数单独统计。',
   '同一动作的可比分项按日期加权平均，越近权重越高。整体取动作变化率的加权中位数（相邻权重中点间插值）。动作权重为可比复练次数的平方根（最多算 4 次），再乘 30 ÷ (30 + 距统计点天数)。首次只作起点。'
 ];
 const api={secondary,includes,summarize,curve,fmt,pct,method,setText,priorText,performance,explanation};

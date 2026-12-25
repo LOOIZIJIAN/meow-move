@@ -22,3 +22,8 @@ backups/
 meow-move-backup*.json
 meow-training-*.md
 meow-training-*.csv
+setlog-backup*.json
+setlog-training-*.md
+setlog-training-*.txt
+setlog-training-*.csv
+setlog-goal-*.md

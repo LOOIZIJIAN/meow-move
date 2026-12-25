@@ -23,7 +23,7 @@ const valid=(kind,w)=>kind==='body'||(w!=null&&String(w).trim()!==''&&Number.isF
   Number(w)<=5000&&(special(kind)?Number(w)>0:Number(w)>=0));
 const better=(kind,a,b)=>b==null||(kind==='assisted'?a<b:a>b);
 const best=(kind,a,b)=>better(kind,a,b)?a:b;
-const key=(eid,s)=>JSON.stringify([eid,s.kind,s.variant||'']);
+const key=(eid,s)=>JSON.stringify([eid,s.kind,s.variant||'',s.equipmentVariant||'',s.rom||'',s.form||'']);
 
 // A smaller counterweight is a new minimum. Repetition records on assisted and
 // weighted exercises require a previous set at exactly the same setting.

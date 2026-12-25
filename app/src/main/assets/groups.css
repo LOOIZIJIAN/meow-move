@@ -3,71 +3,57 @@
   display:flex;align-items:center;gap:4px;margin:14px 0 8px;scroll-margin-top:14px
 }
 #meow-app .group-tabs button {
-  flex:1;padding:4px 0;min-height:39px;color:var(--ink);font-size:14px;font-weight:800;
-  border-radius:24px;background:color-mix(in srgb,var(--sheet) 70%,transparent);
-  box-shadow:inset 0 0 0 1px #ffffff99
-}
-#meow-app .group-tabs button[aria-pressed=true] {
-  background:var(--accent);color:#fff;box-shadow:0 3px 7px #18373321
+  flex:1;padding:4px 0;min-height:39px;font-size:14px;font-weight:600;
+  border-radius:10px
 }
 #meow-app button.mf-breakdown {width:100%;padding:0;text-align:left;min-height:40px}
-#meow-app button.mf-breakdown>svg {color:var(--muted);flex:none}
+#meow-app button.mf-breakdown>svg {flex:none}
 #meow-app .group-chart h3,#meow-app .group-moves h3 {
   display:flex;align-items:center;justify-content:space-between;gap:4px;margin:0 0 7px
 }
 #meow-app .group-export,#meow-app [data-group-help],#meow-app [data-group-related] {
   display:flex;align-items:center;justify-content:center;gap:3px;
-  padding:2px;min-height:36px;font-size:12px;color:var(--muted);font-weight:700
+  padding:2px;min-height:36px;font-size:12px;font-weight:600
 }
-#meow-app [data-group-help][aria-expanded=true] svg {transform:rotate(180deg)}
-#meow-app .group-guide {font-size:12px;line-height:1.65;color:var(--muted)}
+#meow-app .group-guide {font-size:12px;line-height:1.65}
 #meow-app .group-guide p {margin:6px 0 10px}
 #meow-app .group-muscle {display:flex;gap:12px;align-items:center}
 #meow-app .group-muscle .mf-picker-trigger {flex:1;min-width:0;min-height:44px;margin:0}
 #meow-app [data-group-related] {min-height:44px}
-#meow-app [data-group-related][aria-pressed=true] {color:var(--rose-ink)}
 #meow-app .group-split {display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #meow-app .group-split button {
-  padding:8px 1px;border-radius:14px;color:var(--muted);font-weight:800;
-  font-size:14px;background:var(--well)
+  padding:8px 1px;border-radius:10px;font-weight:600;
+  font-size:14px
 }
 #meow-app .group-split small {display:block;font-size:10px;margin-top:3px;font-weight:600}
-#meow-app .group-split button[aria-pressed=true] {
-  color:var(--rose-ink);background:var(--rose-soft);box-shadow:inset 0 0 0 1.5px var(--accent)
-}
 #meow-app .group-stats,#meow-app .group-counts {
   display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;
-  font-size:12px;color:var(--muted);gap:3px;margin:15px 0
+  font-size:12px;gap:3px;margin:15px 0
 }
 #meow-app .group-stats b {
-  display:block;font-size:clamp(16px,5vw,21px);font-weight:900;line-height:1.4;
-  color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums
+  display:block;font-size:clamp(16px,5vw,21px);font-weight:600;line-height:1.4;overflow-wrap:anywhere;font-variant-numeric:tabular-nums
 }
 #meow-app .group-stats span+span {border-left:1px solid var(--line)}
-#meow-app .group-counts {margin:13px 0 6px;font-weight:750;font-size:clamp(10px,2.9vw,12px)}
-#meow-app .group-counts span {padding:6px 0;border-radius:9px;background:var(--well)}
-#meow-app .group-counts span:first-child {color:#165d46;background:#ddf2e6}
-#meow-app .group-counts span:nth-child(3) {color:#924c32;background:#fbe6da}
+#meow-app .group-counts {margin:13px 0 6px;font-weight:600;font-size:clamp(10px,2.9vw,12px)}
+#meow-app .group-counts span {padding:6px 0;border-radius:9px}
 #meow-app .group-note {margin-top:5px;font-size:11px;line-height:1.5}
 #meow-app .group-empty {padding:10px 0;line-height:1.6;text-align:center}
 #meow-app .group-chart .trend-reading strong {font-size:clamp(27px,8.4vw,34px)}
-#meow-app .group-move small {color:var(--muted);font-size:12px;font-weight:600}
+#meow-app .group-move small {font-size:12px;font-weight:600}
 #meow-app .group-move {border-top:1px solid var(--line);margin-top:10px;padding-top:5px}
 #meow-app .group-move>div {display:flex;align-items:center;gap:7px;font-size:14px}
 #meow-app .group-move strong {min-width:0;overflow-wrap:anywhere}
 #meow-app .group-move>div small {flex:none}
-#meow-app .group-move>div b {font-size:12px;color:var(--rose-ink)}
-#meow-app .group-move [data-exercise-settings] {min-width:38px;min-height:38px;margin-left:auto;color:var(--muted);padding:0}
+#meow-app .group-move>div b {font-size:12px}
+#meow-app .group-move [data-exercise-settings] {min-width:38px;min-height:38px;margin-left:auto;padding:0}
 #meow-app .group-row {
-  display:flex;align-items:center;gap:4px;width:100%;border-radius:14px;padding:10px;
-  background:var(--well);text-align:left;font-size:13px;font-weight:750;line-height:1.6;margin:3px 0 6px
+  display:flex;align-items:center;gap:4px;width:100%;border-radius:10px;padding:10px;text-align:left;font-size:13px;font-weight:600;line-height:1.6;margin:3px 0 6px
 }
 #meow-app .group-row>span {flex:1;min-width:0;overflow-wrap:anywhere}
 #meow-app .group-row small {display:block;font-size:11px}
-#meow-app .group-row b {color:#165d46;font-size:14px}
-#meow-app .group-row b.is-new {font-size:12px;color:var(--muted)}
-#meow-app .group-row b.is-down {color:#924c32}
-#meow-app .group-settings summary {padding-block:12px;font-size:13px;font-weight:800;color:var(--rose-ink)}
+#meow-app .group-row b {font-size:14px}
+#meow-app .group-row b.is-new {font-size:12px}
+#meow-app .group-settings summary {padding-block:12px;font-size:13px;font-weight:600}
 #meow-app .group-settings [disabled] {opacity:.45}
 @media(max-width:355px){
   #meow-app .group-row {padding:8px;font-size:12px}

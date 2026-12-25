@@ -1,7 +1,7 @@
 (function(global){
 'use strict';
 const L=typeof module!=='undefined'&&module.exports?require('./load.js'):global.MeowLoad;
-// Today's plan written by an AI assistant into meow-move-plan.json (or pasted). It becomes a normal
+// Today's plan written by an AI assistant into setlog-plan.json (or pasted). It becomes a normal
 // templated workout: each item is the entry's prescription plus an optional target weight. When the
 // workout ends the result is kept on the session, so the next backup carries the completion back.
 const node=typeof module!=='undefined'&&module.exports;

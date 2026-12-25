@@ -1,11 +1,10 @@
 /* Workout recap and comparison, shared by the finish screen and history. */
 .rc-card {
   margin: 12px 0 16px;
-  border: 1px solid #eee3d6;
-  border-radius: 20px;
-  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -17,53 +16,45 @@
 .rc-heading {
   justify-content: space-between;
   padding: 12px 18px;
-  border-radius: 19px 19px 0 0;
-  background: #fff0dc;
+  border-radius: 10px 10px 0 0;
   overflow: hidden;
 }
-.rc-heading strong { font-size: 17px; font-weight: 900 }
+.rc-heading strong { font-size: 17px; font-weight: 600 }
 .rc-heading span {
   display: flex;
   align-items: center;
   gap: 5px;
   margin-top: 1px;
-  color: #805437;
   font-size: 12px;
 }
-.rc-cat { width: 87px; height: 87px; object-fit: contain; margin: -6px -6px -30px 0 }
 .rc-stats {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   padding: 17px 8px;
   text-align: center;
-  color: var(--muted);
   font-size: 12px;
 }
-.rc-stats span + span { border-left: 1px solid #f1e9e2 }
-.rc-stats b { display: block; font-size: 24px; line-height: 1.25; font-weight: 900; color: var(--ink) }
+.rc-stats span + span { border-left: 1px solid var(--line) }
+.rc-stats b { display: block; font-size: 24px; line-height: 1.25; font-weight: 600 }
 .rc-week, .rc-compare, .rc-actions, .rc-empty { margin: 0 14px }
 .rc-week {
   padding: 11px 12px;
-  background: #e8f6ef;
-  border-radius: 12px;
-  color: #266347;
+  border-radius: 10px;
   font-size: 12px;
 }
 .rc-progress { flex: 1; display: flex; gap: 4px }
-.rc-progress i { flex: 1; height: 7px; background: #c8e6d7; border-radius: 8px }
-.rc-progress i.filled { background: #419873 }
-.rc-compare { border-top: 1px solid #f1e9e2 }
+.rc-progress i { flex: 1; height: 7px; border-radius: 8px }
+.rc-compare { border-top: 1px solid var(--line) }
 .rc-week + .rc-compare { margin-top: 8px; border: 0 }
-.rc-compare summary { min-height: 46px; cursor: pointer; list-style: none; font-weight: 900 }
+.rc-compare summary { min-height: 46px; cursor: pointer; list-style: none; font-weight: 600 }
 .rc-compare summary::-webkit-details-marker { display: none }
-.rc-compare summary > :last-child { margin-left: auto; color: var(--muted) }
-.rc-compare[open] summary > :last-child { transform: rotate(180deg) }
-.rc-exercise { border-top: 1px dashed #eadfd4; padding: 11px 2px; font-size: 12px; color: var(--muted) }
-.rc-exercise strong { color: var(--ink); font-size: 14px }
+.rc-compare summary > :last-child { margin-left: auto }
+.rc-exercise { border-top: 1px dashed var(--line); padding: 11px 2px; font-size: 12px }
+.rc-exercise strong { font-size: 14px }
 .rc-metric { margin-top: 6px; flex-wrap: wrap; gap: 4px 10px }
-.rc-metric b { color: var(--ink); font-size: 14px; font-weight: 900 }
-.rc-metric em { margin-left: auto; padding: 2px 8px; border-radius: 8px; background: #ffefb8; color: #7e4f10; font-style: normal; font-weight: 900 }
+.rc-metric b { font-size: 14px; font-weight: 600 }
+.rc-metric em { margin-left: auto; padding: 2px 8px; border-radius: 8px; font-style: normal; font-weight: 600 }
 .rc-actions { padding: 0 0 14px; flex-wrap: wrap }
 .rc-week + .rc-actions { padding-top: 14px }
 #meow-product .mf-app .rc-actions button {
@@ -73,15 +64,9 @@
   flex: 1 1 112px;
   gap: 6px;
   padding: 8px 4px;
-  border-radius: 13px;
-  color: var(--ink);
-  background: #f7f3ee;
+  border-radius: 10px;
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 600;
 }
-#meow-product .mf-app .rc-actions [data-action="recapRepeat"] {
-  color: #aa401e;
-  background: #ffebe0;
-}
-.rc-card :focus-visible { outline: 2px solid var(--accent, #bf4626); outline-offset: 2px }
-.rc-empty { padding-bottom: 14px; color: var(--muted); text-align: center }
+.rc-card :focus-visible { outline: 2px solid var(--line); outline-offset: 2px }
+.rc-empty { padding-bottom: 14px; text-align: center }

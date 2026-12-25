@@ -35,7 +35,7 @@ final class Backup {
             try{s.snapshot();}catch(Exception ignored){}if(pending)schedule(c);return !pending;
         }catch(Exception e){p.edit().putString("error","备份文件暂时无法写入，请检查网络或重新选择文件").putBoolean("pending",true).apply();return false;}
     }
-    static String status(Context c){try{SharedPreferences p=prefs(c);return new JSONObject().put("connected",!p.getString("uri","").isEmpty()).put("drive",p.getBoolean("drive",false)).put("name",p.getString("name","meow-move-backup.json")).put("writtenAt",p.getLong("writtenAt",0)).put("pending",p.getBoolean("pending",false)).put("error",p.getString("error","")).toString();}catch(Exception e){return "{}";}}
+    static String status(Context c){try{SharedPreferences p=prefs(c);return new JSONObject().put("connected",!p.getString("uri","").isEmpty()).put("drive",p.getBoolean("drive",false)).put("name",p.getString("name","setlog-backup.json")).put("writtenAt",p.getLong("writtenAt",0)).put("pending",p.getBoolean("pending",false)).put("error",p.getString("error","")).toString();}catch(Exception e){return "{}";}}
     static void disconnect(Context c){String uri=prefs(c).getString("uri","");if(!uri.isEmpty())try{c.getContentResolver().releasePersistableUriPermission(Uri.parse(uri),android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION|android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION);}catch(Exception ignored){}
         prefs(c).edit().clear().apply();((JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE)).cancel(JOB);
     }

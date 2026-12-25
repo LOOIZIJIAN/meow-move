@@ -1,11 +1,5 @@
 /* Training history. Details and editing use the existing session routes. */
 #meow-product .mj {
-  --mj-line: var(--line, #f1e5da);
-  --mj-soft: var(--rose-soft, #fff0e6);
-  --mj-ink: var(--rose-ink, #a84120);
-  --mj-green: #28725c;
-  --mj-mint: #def3e9;
-  --mj-primary: var(--accent, #ea653f);
   font-variant-numeric: tabular-nums;
 }
 #meow-product .mj [hidden] {display:none!important}
@@ -14,118 +8,100 @@
 }
 #meow-product .mj .mj-head, #meow-product .mj .mj-section {justify-content:space-between;gap:6px}
 #meow-product .mj .mj-head h1 {margin:0;line-height:1.25}
-#meow-product .mj .mj-mode {padding:3px;border-radius:16px;background:var(--well)}
+#meow-product .mj .mj-mode {padding:3px;border-radius:10px}
 #meow-product .mj .mj-mode button,
 #meow-product .mj .mj-filter {
-  display:flex;align-items:center;justify-content:center;gap:5px;border-radius:13px;padding:0 11px;
-  font-weight:800;font-size:13px;color:var(--muted);white-space:nowrap;
+  display:flex;align-items:center;justify-content:center;gap:5px;border-radius:10px;padding:0 11px;
+  font-weight:600;font-size:13px;white-space:nowrap;
 }
 #meow-product .mj .mj-mode button {min-height:38px}
-#meow-product .mj .mj-mode button[aria-pressed=true] {
-  background:#fff;color:var(--ink);box-shadow:0 1px 5px #6d4a2514;
-}
 #meow-product .mj .mj-tools {margin:14px 0 12px;gap:8px}
 #meow-product .mj .mj-search,
 #meow-product .mj .mj-filter {
-  border:1px solid var(--mj-line);border-radius:15px;background:#fff;
-  color:var(--muted);padding:0 12px;
+  border:1px solid var(--line);border-radius:10px;padding:0 12px;
 }
 #meow-product .mj .mj-search {flex:1;min-width:0;padding-right:6px;gap:7px}
 #meow-product .mj .mj-search svg {flex-shrink:0}
-#meow-product .mj .mj-search input {
-  background:none;border:none;padding:0;color:var(--ink);min-width:0;flex:1;
-  font:700 15px Nunito,sans-serif;min-height:42px;outline:none;
+#meow-product .mj .mj-search input {border:none;padding:0;min-width:0;flex:1;
+  font:600 15px system-ui,sans-serif;min-height:42px;outline:none;
 }
 #meow-product .mj .mj-search :focus-visible {outline-offset:0}
-#meow-product .mj .mj-search:focus-within {border-color:var(--mj-primary)}
 #meow-product .mj .mj-search input::-webkit-search-cancel-button {display:none}
-#meow-product .mj .mj-search input::placeholder {color:var(--muted);font-size:13px;font-weight:500}
+#meow-product .mj .mj-search input::placeholder {font-size:13px;font-weight:500}
 #meow-product .mj .mj-search button {min-width:38px;min-height:42px;margin-right:-5px;line-height:0}
 #meow-product .mj .mj-muscles {
   display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:0 0 12px;
 }
-#meow-product .mj .mj-muscles button {padding:0 5px;background:#fff;border-radius:13px;font-size:13px;font-weight:800}
-#meow-product .mj .mj-muscles [aria-pressed=true],
-#meow-product .mj .mj-filter[aria-expanded=true],
-#meow-product .mj .mj-filter.is-active {background:var(--mj-soft);color:var(--mj-ink)}
+#meow-product .mj .mj-muscles button {padding:0 5px;border-radius:10px;font-size:13px;font-weight:600}
 #meow-product .mj .mx-date.is-set label {padding-left:9px;padding-right:31px;gap:5px}
 #meow-product .mj .mx-date.is-set b {white-space:nowrap}
 #meow-product .mj .mx-date-clear {min-height:30px;padding:0}
-#meow-product .mj :is(.mj-overview,.mj-row) {
-  background:#fff;border:1px solid var(--mj-line);border-radius:20px;
-  box-shadow:var(--card-shadow, 0 3px 8px #7d491105);
+#meow-product .mj :is(.mj-overview,.mj-row) {border:1px solid var(--line);border-radius:10px;
 }
 #meow-product .mj .mj-overview {padding:10px}
 #meow-product .mj .mj-month-head {gap:1px;padding-left:6px}
-#meow-product .mj .mj-month-head strong {font-size:18px;font-weight:900}
+#meow-product .mj .mj-month-head strong {font-size:18px;font-weight:600}
 #meow-product .mj .mj-period {
   position:relative;display:flex;align-items:center;gap:5px;margin-right:auto;min-height:44px;
 }
-#meow-product .mj .mj-period:focus-within {outline:2px solid var(--mj-primary);outline-offset:1px}
+#meow-product .mj .mj-period:focus-within {outline:2px solid var(--line);outline-offset:1px}
 #meow-product .mj .mj-period input {position:absolute;inset:0;width:100%;height:100%;opacity:0}
 #meow-product .mj .mj-period input::-webkit-calendar-picker-indicator {
   position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;
 }
 #meow-product .mj .mj-month-head button {
-  display:grid;place-items:center;min-width:42px;border-radius:13px;padding:0 6px;font-size:13px;font-weight:800;
+  display:grid;place-items:center;min-width:42px;border-radius:10px;padding:0 6px;font-size:13px;font-weight:600;
 }
-#meow-product .mj .mj-month-head [data-journal=today] {color:var(--mj-ink)}
 #meow-product .mj .mj-arrow {
-  display:block;flex-shrink:0;width:9px;height:9px;margin:0 4px;transform:rotate(45deg);
-  border:solid currentColor;border-width:2px 2px 0 0;border-radius:1px;
+  display:block;flex-shrink:0;width:9px;height:9px;margin:0 4px;transform:rotate(45deg);border-width:2px 2px 0 0;border-radius:1px;
 }
 #meow-product .mj .mj-arrow.prev {transform:rotate(225deg)}
-#meow-product .mj .mj-period .mj-arrow {transform:rotate(135deg);color:var(--muted);width:7px;height:7px;margin-bottom:3px}
+#meow-product .mj .mj-period .mj-arrow {transform:rotate(135deg);width:7px;height:7px;margin-bottom:3px}
 #meow-product .mj .mj-month {
   display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center;
 }
-#meow-product .mj .mj-month b {line-height:28px;font-size:12px;color:var(--muted)}
+#meow-product .mj .mj-month b {line-height:28px;font-size:12px}
 #meow-product .mj .mj-month button {
-  position:relative;padding:0;min-height:40px;border-radius:14px;
-  font-size:15px;line-height:1;font-weight:800;letter-spacing:.1px;
+  position:relative;padding:0;min-height:40px;border-radius:10px;
+  font-size:15px;line-height:1;font-weight:600;letter-spacing:.1px;
 }
-#meow-product .mj .mj-month button.has-log {color:var(--mj-green);background:var(--mj-mint)}
 #meow-product .mj .mj-month button span {
   position:absolute;display:flex;justify-content:center;gap:2px;left:0;right:0;bottom:5px;
 }
-#meow-product .mj .mj-month button i {width:4px;height:4px;border-radius:100%;background:currentColor}
-#meow-product .mj .mj-month [aria-current=date] {box-shadow:inset 0 0 0 2px var(--mj-primary)}
-#meow-product .mj .mj-month button[aria-pressed=true] {
-  background:var(--mj-primary);color:#fff;font-size:19px;font-weight:900;
+#meow-product .mj .mj-month button i {width:4px;height:4px;border-radius:100%}
+#meow-product .mj .mj-month button[aria-pressed=true] {font-size:19px;font-weight:600;
 }
 #meow-product .mj .mj-totals {
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#fff7ef;
-  padding:10px 0;border-radius:14px;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  padding:10px 0;border-radius:10px;
 }
 #meow-product .mj .mj-month+.mj-totals {margin-top:10px}
 #meow-product .mj .mj-totals span {
   display:flex;gap:4px;align-items:baseline;justify-content:center;flex-wrap:wrap;
-  font-size:11.5px;font-weight:700;color:var(--muted);
+  font-size:11.5px;font-weight:600;
 }
-#meow-product .mj .mj-totals span+span {border-left:1px solid var(--mj-line)}
-#meow-product .mj .mj-totals b {font-size:20px;font-weight:900;line-height:1.2;color:var(--ink);overflow-wrap:anywhere}
+#meow-product .mj .mj-totals span+span {border-left:1px solid var(--line)}
+#meow-product .mj .mj-totals b {font-size:20px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
 #meow-product .mj .mj-section {margin-top:10px;min-height:46px;padding-left:3px}
-#meow-product .mj .mj-section h2, #meow-product .mj .mj-rows h3 {margin:0;font-size:16px;font-weight:900}
-#meow-product .mj .mj-section h2 span {font-weight:700;font-size:13px;color:var(--muted)}
-#meow-product .mj .mj-section button, #meow-product .mj .mj-more, #meow-product .mj .mj-empty button {
-  color:var(--mj-ink);font-weight:800;font-size:13px;
+#meow-product .mj .mj-section h2, #meow-product .mj .mj-rows h3 {margin:0;font-size:16px;font-weight:600}
+#meow-product .mj .mj-section h2 span {font-weight:600;font-size:13px}
+#meow-product .mj .mj-section button, #meow-product .mj .mj-more, #meow-product .mj .mj-empty button {font-weight:600;font-size:13px;
 }
 #meow-product .mj .mj-rows {display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
 #meow-product .mj .mj-rows h3 {margin:12px 3px 0}
 #meow-product .mj .mj-row {width:100%;padding:12px;gap:12px;text-align:left}
-#meow-product .mj .mj-row .mj-arrow {color:var(--faint)}
 #meow-product .mj .mj-row .mj-stamp {
   display:grid;place-content:center;text-align:center;min-width:52px;height:56px;line-height:1.15;
-  font-size:21px;font-weight:900;border-radius:15px;background:var(--tint);color:var(--tint-ink);
+  font-size:21px;font-weight:600;border-radius:10px;
 }
-#meow-product .mj .mj-stamp span {font-size:11px;margin-top:4px;font-weight:800}
+#meow-product .mj .mj-stamp span {font-size:11px;margin-top:4px;font-weight:600}
 #meow-product .mj .mj-caption {display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
-#meow-product .mj .mj-caption strong {font-size:15px;font-weight:900}
-#meow-product .mj .mj-caption span {font-size:12px;font-weight:600;color:var(--muted)}
+#meow-product .mj .mj-caption strong {font-size:15px;font-weight:600}
+#meow-product .mj .mj-caption span {font-size:12px;font-weight:600}
 #meow-product .mj .mj-caption>* {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #meow-product .mj .mj-empty {
   display:flex;flex-direction:column;align-items:center;text-align:center;
-  font-size:13px;font-weight:600;color:var(--muted);padding:18px 3px;
+  font-size:13px;font-weight:600;padding:18px 3px;
 }
 #meow-product .mj .mj-more {display:block;width:100%;margin-top:8px}
 #meow-product .mj button:active {opacity:.76}

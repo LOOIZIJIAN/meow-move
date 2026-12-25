@@ -40,7 +40,11 @@ final class Store extends SQLiteOpenHelper {
     synchronized JSONObject saveFromWeb(String value,boolean critical)throws Exception{
         JSONObject data=new JSONObject(value),old=new JSONObject(load()),nativeTimer=old.optJSONObject("restTimer"),incoming=data.optJSONObject("restTimer");
         if(nativeTimer!=null&&incoming!=null&&incoming.optLong("controlRevision",0)<nativeTimer.optLong("controlRevision",0)){data.put("restTimer",nativeTimer);JSONObject active=data.optJSONObject("active");if(active!=null)active.put("restUntil",active.optString("id").equals(nativeTimer.optString("sessionId"))?nativeTimer.optLong("endAt"):0);}
-        if(critical)try{snapshot();}catch(Exception ignored){}save(data.toString());if(critical)try{snapshot();}catch(Exception ignored){}return data;
+        boolean upgrading = (!old.has("trackingRevision") && data.has("trackingRevision"))
+                || (!old.has("interfaceRevision") && data.has("interfaceRevision"));
+        if (upgrading) snapshot();
+        else if (critical) try { snapshot(); } catch (Exception ignored) {}
+        save(data.toString());if(critical)try{snapshot();}catch(Exception ignored){}return data;
     }
     private File versionsDir(){File dir=new File(context.getFilesDir(),"versions");dir.mkdirs();return dir;}
     private File[] versions(){File[] list=versionsDir().listFiles((d,name)->name.matches("backup-[0-9]+-[0-9]+\\.json"));if(list==null)return new File[0];Arrays.sort(list,Comparator.<File>comparingLong(f->Long.parseLong(f.getName().split("-")[1])).reversed().thenComparing(Comparator.<File>comparingLong(f->Long.parseLong(f.getName().split("-")[2].replace(".json",""))).reversed()));return list;}

@@ -18,7 +18,7 @@ import java.util.Arrays;
 
 @SuppressWarnings("deprecation")
 public class DocumentExportTest extends InstrumentationTestCase {
-    private static final String TEXT = "# 喵练 · 训练日志\n\n杠铃卧推 60 kg × 8\n";
+    private static final String TEXT = "# Setlog · 训练日志\n\n杠铃卧推 60 kg × 8\n";
     private static final byte[] DATA = TEXT.getBytes(StandardCharsets.UTF_8);
     private Context context;
     private DocumentExport export;
@@ -115,6 +115,45 @@ public class DocumentExportTest extends InstrumentationTestCase {
         }
     }
 
+    public void testInspectionSeparatesStaleListingFromEmptyFile() throws Exception {
+        Sink target = new Sink() {
+            @Override public long size() { return 0; }
+        };
+        DocumentExport.Inspection empty = DocumentExport.inspect(target, null);
+        assertEquals(0L, empty.bytes);
+        assertTrue(empty.summary().contains("没有内容"));
+        target.saved = DATA;
+        DocumentExport.Inspection complete = export.confirm(target);
+        assertEquals(0L, complete.listed);
+        assertEquals(DATA.length, complete.bytes);
+        assertTrue(complete.summary().contains("不一致"));
+        assertEquals(TEXT.trim(), complete.preview);
+        assertEquals(0, target.opens);
+    }
+
+    public void testEmptyPublishedFileCannotUseStaleLength() throws Exception {
+        Sink target = new Sink() {
+            @Override public long size() { return DATA.length; }
+        };
+        export.write(target);
+        target.saved = new byte[0];
+        try { export.confirm(target); fail("Published empty file reported as saved"); }
+        catch (IOException expected) {}
+        assertEquals(1, target.opens);
+    }
+
+    public void testWriteOnlyCannotBeReportedAsReadBack() throws Exception {
+        Sink sink = new Sink();
+        sink.readDenied = true;
+        export.write(sink);
+        DocumentExport.Inspection check = export.confirm(sink);
+        assertEquals(-1L, check.bytes);
+        assertEquals(DATA.length, check.listed);
+        assertEquals("", check.preview);
+        try { DocumentExport.inspect(sink, null); fail("No permission to read"); }
+        catch (IOException expected) {}
+    }
+
     public void testClipDataAndRegularPickerResult() {
         Uri uri = Uri.parse("content://example/document/a");
         assertNull(DocumentExport.destination(new Intent()));
@@ -129,6 +168,11 @@ public class DocumentExportTest extends InstrumentationTestCase {
         Uri uri = export.download(context.getContentResolver());
         try {
             assertEquals(TEXT, Store.read(context.getContentResolver().openInputStream(uri),1024));
+            DocumentExport.Inspection proof = export.confirm(
+                    DocumentExport.target(context.getContentResolver(), uri));
+            assertEquals(DATA.length, proof.bytes);
+            assertEquals(DATA.length, proof.listed);
+            assertEquals(TEXT.trim(), proof.preview);
         } finally {
             context.getContentResolver().delete(uri,null,null);
         }

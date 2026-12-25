@@ -4,6 +4,7 @@ const L=typeof module!=='undefined'&&module.exports?require('./load.js'):global.
 const node=typeof module!=='undefined'&&module.exports;
 const M=node?require('./model.js'):global.MeowModel,T=node?require('./training.js'):global.MeowTraining;
 
+const R=M.Records;
 const G=node?require('./groups.js'):global.MeowGroups;
 function range(days,now=new Date()){
   if(!days)return {from:'',to:''};
@@ -18,18 +19,24 @@ function variants(sessions,today=M.day()){
   for(const s of sessions){
     if(s.date>today)continue;
     for(const e of s.exercises)for(const set of e.sets){
-      if(!T.comparable(set))continue;
+      if(R.reason(set))continue;
       const {kind}=set,variant=set.variant||'';
       if(!all.has(e.exerciseId))all.set(e.exerciseId,[]);
       const list=all.get(e.exerciseId);
-      if(!list.some(x=>x.kind===kind&&x.variant===variant))list.push({kind,variant});
+      const item={kind,variant};
+      const source=R.normalized(set,e);
+      for(const k of ['equipmentVariant','rom','form'])if(source[k])item[k]=source[k];
+      if(!list.some(x=>R.key(x)===R.key(item)))list.push(item);
     }
   }
   return all;
 }
 // Resolve one metric for the whole curve. Never splice together different units.
 function progress(sessions,eid,{kind,variant},tab,method,minReps,load){
-  const series=(metric,filter)=>M.series({sessions},eid,kind,variant,metric,filter);
+  const series=(metric,filter)=>{
+    const data=metric!=='e1rm'?sessions:sessions.map(s=>({...s,exercises:s.exercises.map(e=>({...e,sets:e.sets.filter(x=>R.estimated(x)&&x.reps>=2)}))}));
+    return M.series({sessions:data},eid,kind,variant,metric,filter);
+  };
   if(tab!=='combined')return {metric:tab,points:series(tab,load)};
   if(method==='performance'||(!method&&minReps==null)){
     const row=G.performance(sessions,eid,kind,variant);
@@ -52,13 +59,14 @@ function progress(sessions,eid,{kind,variant},tab,method,minReps,load){
 function view({D,u,I,S,E,tint,cat,dates,TU,sortedSessions,weekCounts,dateLabel}){
   const sessions=sortedSessions().filter(s=>s.date<=M.day());
   const week=M.weekly(D),goal=D.preferences.weeklyGoal;
+  if(u.trendScope==='body')return global.MeowBodyUI.view(D,u);
   const summary=`<h1 class="mf-greeting">训练趋势</h1>
    <section class="trend-overview">
     <span>${S('notebook',38)}<span>累计训练<strong>${sessions.length}<small> 次</small></strong></span></span>
     <span>${S('calendar',38)}<span>本周训练<strong>${week}<small> / ${goal} 次</small></strong></span></span>
    </section>`;
-  if(!sessions.length)return summary+`<section class="mf-report-panel trend-intro">
-    <img src="${global.MeowArt.mascot(D)}" alt=""><h2>还没有训练记录</h2>
+  if(!sessions.length)return summary+global.MeowGroupUI.tabs(u)+`<section class="mf-report-panel trend-intro">
+    ${I('chart-no-axes-combined',28)}<h2>还没有训练记录</h2>
     <p>完成一次训练，就能在这里看到训练频率、部位分布和动作成绩。</p>
     <button class="mf-primary mf-primary-full" data-action="${D.active?'start':'home'}">${I('dumbbell',19)}${D.active?'继续训练':'去选训练'}</button>
     <button data-action="import">${I('file-input',16)}导入已有记录</button>
@@ -71,30 +79,31 @@ function view({D,u,I,S,E,tint,cat,dates,TU,sortedSessions,weekCounts,dateLabel})
   const tab=choice.kind==='body'&&u.metric==='weight'?'reps':u.metric;
   const {from,to}=u.trendRange;
   const special=L.special(choice.kind),assisted=choice.kind==='assisted';
-  const weights=special?M.loads(sessions,u.trendExercise,choice.kind,choice.variant):[];
+  const track=sessions.map(s=>({...s,exercises:s.exercises.filter(e=>e.exerciseId===u.trendExercise).map(e=>({...e,sets:e.sets.filter(x=>!R.reason(x)).map(x=>R.normalized(x,e)).filter(x=>R.key(x)===R.key(choice))}))}));
+  const weights=special?M.loads(track,u.trendExercise,choice.kind,choice.variant):[];
   const load=weights.includes(u.trendLoad)?u.trendLoad:weights[0];
   const scoped=sessions.filter(s=>(!from||s.date>=from)&&(!to||s.date<=to));
   const quick=`<div class="trend-period" role="group" aria-label="训练表现与有氧的日期范围">
     ${[['0','全部'],['30','近 30 天'],['90','近 90 天'],['custom','自选']].map(([v,l])=>`<button data-period="${v}" aria-pressed="${u.period===v}">${l}</button>`).join('')}
    </div>${u.period==='custom'?dates():''}`;
   const lifting=sessions.filter(s=>s.exercises.length);
-  const tabs=lifting.length?global.MeowGroupUI.tabs(u):'';
+  const tabs=global.MeowGroupUI.tabs(u);
   const invalid=from&&to&&from>to;
   const cardio=invalid?'':global.MeowCardioUI.trend(sessions,from,to,I);
   if(lifting.length&&u.trendScope&&u.trendScope!=='single'&&!invalid){
     return summary+quick+tabs+global.MeowGroupUI.view({D,u,E,I,sessions:scoped,graph})+cardio;
   }
-  const result=progress(scoped,u.trendExercise,choice,tab,u.trendMethod,u.trendTarget,load);
+  const result=progress(track.filter(s=>(!from||s.date>=from)&&(!to||s.date<=to)),u.trendExercise,choice,tab,u.trendMethod,u.trendTarget,load);
   const {metric,points}=result;
   const st=M.stats({catalog:D.catalog,sessions:lifting},from||'',to||'9999-12-31');
   const help='只比较相同动作、重量方式和握法的正式组与旧记录的普通组。热身组、递减组和复杂组不计入。每个点代表一次训练。「较起点」与区间首次比较，其他指标与上一次比较。';
   const empty=!scoped.length?'所选时间内没有训练记录。':
     metric==='target'&&result.skipped?'没有单组达到所选次数。可选更低的次数或扩大日期范围。':
-    metric==='e1rm'?`没有符合条件的单组。估算需正重量、每组 1–${L.estimateRepLimit} 次。高次数请切到「单组容量」。`:
+    metric==='e1rm'?`没有符合条件的单组。估算需正重量、每组 2–${L.estimateRepLimit} 次。单次看实测。部分行程、借力或高次数重组不估算。`:
     metric==='volume'?'没有可比较的正重量记录。单组容量需要公斤数和次数。':'所选时间内没有这个动作的可比较记录。';
   const chart=ids.length?`<div class="mf-trend-pick"><span class="mf-tile ${tint(cat(u.trendExercise)?.muscle)}">${S(global.MeowArt.exercise(D,cat(u.trendExercise)),32)}</span>
      <label class="mf-field mx-nolabel"><select data-trend-exercise aria-label="动作">${ids.map(id=>`<option value="${E(id)}" ${id===u.trendExercise?'selected':''}>${E(cat(id)?.name)}</option>`).join('')}</select></label></div>
-     <select class="mf-select" data-trend-choice aria-label="重量方式和握法">${choices.map((v,i)=>`<option value="${i}" ${i===u.trendChoice?'selected':''}>${M.kindName(v.kind)}${v.variant?' · '+E(v.variant):''}</option>`).join('')}</select>
+     <select class="mf-select" data-trend-choice aria-label="重量方式和握法">${choices.map((v,i)=>`<option value="${i}" ${i===u.trendChoice?'selected':''}>${M.kindName(v.kind)}${v.variant?' · '+E(v.variant):''} · ${E(R.standard(v))}</option>`).join('')}</select>
      <div class="mf-type-row" role="group" aria-label="动作进步指标">
        ${choice.kind==='body'?'':`<button data-metric="weight" aria-pressed="${tab==='weight'}">${special?L.metric(choice.kind):'最高工作重量'}</button>`}
        <button data-metric="reps" aria-pressed="${tab==='reps'}">${special?'同重量次数':'单组最多次数'}</button>
@@ -108,14 +117,14 @@ function view({D,u,I,S,E,tint,cat,dates,TU,sortedSessions,weekCounts,dateLabel})
   const weeks=weekCounts(),top=Math.max(...weeks.map(v=>v.n),1);
   const distribution=Object.entries(st.muscles).sort((a,b)=>b[1]-a[1]);
   return summary+quick+tabs+(invalid?'<p role="alert" class="mf-dialog-error">开始日期不能晚于结束日期。</p>':`
-    ${lifting.length?`<section class="mf-report-panel trend-chart"><h3>动作进步${TU.info(help)}</h3>${chart}</section>
-    <section class="mf-report-panel"><h3>训练部位分布</h3><div class="mf-small">${st.sessions} 次力量训练 · ${st.sets} 组</div>
+    ${lifting.length?`<section class="mf-report-panel trend-chart"><h3>动作进步${TU.info(help)}</h3>${chart}</section>${global.MeowReview.details(D,u,scoped,choice)}
+    <section class="mf-report-panel"><h3>训练部位分布</h3><div class="mf-small">${st.sessions} 次力量训练 · 原始 ${st.sets} 组（含热身）</div>
     ${distribution.map(([m,n])=>`<button class="mf-breakdown" data-group-pick="${E(m)}" aria-label="查看${E(m)}的整体进步，${n} 组"><span class="mf-tile ${tint(m)}">${S(global.MeowArt.GROUP[global.MeowArt.color(m)],24)}</span>
       <span class="mf-breakdown-label">${m}</span><span class="mf-breakdown-track"><span class="is-bar ${tint(m)}" style="width:${100*n/Math.max(distribution[0][1],1)}%"></span></span><span>${n} 组</span>${I('chevron-right',14)}</button>`).join('')}</section>`:''}`)+`
     ${cardio}
     <section class="mf-report-panel"><h3>最近 8 周的训练次数${TU.info('每列从周一开始，本周统计到今天。')}</h3><div class="mx-cols">
     ${weeks.map((v,i)=>`<div class="mx-col${i===weeks.length-1?' is-now':''}"><b>${v.n||''}</b><span style="height:${Math.max(4,v.n/top*86)}px"></span><small>${i===weeks.length-1?'本周':dateLabel(v.from)}</small></div>`).join('')}
-    </div></section>`+(lifting.length?TU.analytics(D,u.trendExercise,choice,metric==='reps'?load:null):'');
+    </div></section>`+(lifting.length?TU.analytics({...D,sessions:track.filter(s=>(!from||s.date>=from)&&(!to||s.date<=to))},u.trendExercise,choice,metric==='reps'?load:null):'');
 }
 
 function selectedIndex(points,u){
@@ -145,7 +154,7 @@ function methodControls({metric,points,levels,target,skipped,flagged},kind,u,I){
     explain='把同一次训练中这个动作各组的次数相加，同时列出组数和单组最多次数。组数增加也会提高总次数。自重动作实际承担的重量不同，不换算成公斤。';
   }else{
     if(metric==='e1rm'){
-      explain=`1RM 是一次能举起的最大重量。按 Brzycki 公式，只算 1–${L.estimateRepLimit} 次，每次取估算值最高的一组。若超过 10 次的组同重或更重，则跳过本次估算。
+      explain=`1RM 是一次能举起的最大重量。按 Brzycki 公式，只算 2–${L.estimateRepLimit} 次，每次取估算值最高的一组。若超过 10 次的组同重或更重，则跳过本次估算。
         <b>重量 × 36 ÷ (37 − 次数)</b>
         ${p?`${p.weight} × 36 ÷ (37 − ${p.reps}) ≈ ${p.value} kg<br>`:''}
         只算实际完成的次数。留有余力时可能低估，适合比较用力程度相近的组。估算仅供看趋势。`;
@@ -186,7 +195,7 @@ function plot(points,metric,kind,u,E,I){
     const detail=body?`本次 ${p.sets} 组共 ${p.totalReps} 次`:
       p.metric==='e1rm'?`估算 1RM　${M.pairedValue(p.base.weight,p.base.reps,'e1rm').toFixed(1)} → ${M.pairedValue(p.weight,p.reps,'e1rm').toFixed(1)} kg`:
       p.metric==='target'&&kind==='assisted'?'辅助'+(p.weight<p.base.weight?'减少 ':'增加 ')+G.fmt(Math.abs(p.weight-p.base.weight))+' kg':
-      p.metric==='target'?'达标重量变化，不等于最大力量变化':'同重量比较单组次数';
+      p.metric==='target'?'达标重量变化，仅比较这个次数门槛':'同重量比较单组次数';
     const prior=G.priorText(p);
     return `<div class="trend-reading" aria-live="polite">
       <span><strong>${points.length>1?G.pct(p.value):'待比较'}</strong></span><small>${label}</small></div>

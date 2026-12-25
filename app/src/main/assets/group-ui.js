@@ -1,7 +1,7 @@
 (function(global){
 'use strict';
 const M=global.MeowModel,G=global.MeowGroups;
-const scopes=[['single','动作'],['muscle','肌群'],['whole','全身'],['ppl','推拉腿']];
+const scopes=[['single','动作'],['muscle','肌群'],['whole','全身'],['ppl','推拉腿'],['body','减脂']];
 const metrics=[['change','表现','%'],['volume','容量','kg·次'],['reps','次数','次'],['sets','组数','组']];
 const {fmt,pct,method,setText}=G;
 function tabs(u){
@@ -29,7 +29,7 @@ function name(scope){
 }
 function movements(report,scope,E,I){
   const {items,counts}=report;
-  const ordered=items.slice().sort((a,b)=>(b.count>0)-(a.count>0)||(b.change||0)-(a.change||0));
+  const ordered=items.slice().sort((a,b)=>Number(b.focus)-Number(a.focus)||Number(!!b.change)-Number(!!a.change)||(b.count>0)-(a.count>0)||(b.change||0)-(a.change||0));
   return `<section class="mf-report-panel group-moves">
    <h3>动作对比 <button class="group-export" data-action="export">${I('share-2',15)}导出日志</button></h3>
    <div class="mf-small">${items.length} 个动作 · 区间首次 → 最近一次${counts.pending?' · '+counts.pending+' 个动作待比较':''}</div>
@@ -39,8 +39,8 @@ function movements(report,scope,E,I){
        ${rows.length>1&&change!=null?`<b>综合 ${pct(change)}</b>`:''}
        <button data-exercise-settings="${E(e.id)}" aria-label="${E(e.name)}动作设置">${I('sliders-horizontal',16)}</button>
      </div>
-     ${rows.map(r=>`<button class="group-row" data-group-open="${E(e.id)}" data-kind-key="${r.kind}" data-grip="${E(r.variant)}">
-       <span><small>${E(method(r))}${r.variant?' · '+E(r.variant):''} · ${r.points.length} 次训练</small>
+     ${rows.map(r=>`<button class="group-row" data-group-open="${E(e.id)}" data-track-key="${E(M.Records.key(r))}" data-kind-key="${r.kind}" data-grip="${E(r.variant)}">
+       <span><small>${E(method(r))}${r.variant?' · '+E(r.variant):''} · ${r.points.length} 次训练</small><small>${E(M.Records.standard(r))}</small>
         <span>${setText(r,r.first)}${r.change==null?'':' → '+setText(r,r.points.at(-1))}</span>
         <small>${r.points.length===1?'记录于':r.first.date.slice(5)+' → '}${r.points.at(-1).date.slice(5)}${r.flagged.length?' · 备注含辅助，核对重量方式':''}</small></span>
        <b class="${r.change==null?'is-new':r.change<0?'is-down':''}">${r.change==null?'待比较':pct(r.change)}</b>${I('chevron-right',14)}
@@ -68,11 +68,13 @@ function view({D,u,I,E,sessions,graph}){
   const caption=performance?(p?.compared?p.compared+' 个动作 · 加权中位数':'区间起点'):
     delta==null?'本期首次':!delta?'与上次持平':'比上次 '+(delta>0?'+':'')+fmt(delta)+' '+unit;
   return `<section class="mf-report-panel trend-chart group-chart">
-    <h3>${name(scope)} · 整体进步<button data-group-help aria-expanded="${!!u.groupHelp}">怎么算的${I('chevron-down',14)}</button></h3>
-    ${u.groupHelp?guide(scope):''}
+    <h3>${name(scope)} · 综合表现<button data-group-help aria-expanded="${!!u.groupHelp}">怎么算的${I('chevron-down',14)}</button></h3>
+    ${u.groupHelp?guide(scope)+`<details class="mm-more"><summary>各动作变化与权重</summary>
+    ${items.map(x=>`<div class="review-math">${E(x.exercise.name)} · ${x.change==null?'待比较':pct(x.change)+' · 权重 '+fmt(x.weight)+' · '+x.lastDate}</div>`).join('')}</details>`:''}
     ${selector(scope,I)}
+    ${global.MeowReview.overview(D,u,report,I)}
     <div class="group-stats">
-      <span><b>${days.length}</b>训练次数</span><span><b>${items.length}</b>动作</span><span><b>${fmt(sets)}</b>组数</span><span><b>${fmt(reps)}</b>总次数</span>
+      <span><b>${days.length}</b>训练场次</span><span><b>${items.length}</b>动作</span><span><b>${fmt(sets)}</b>组数</span><span><b>${fmt(reps)}</b>总次数</span>
     </div>
     <div class="mf-type-row" role="group" aria-label="整体进步指标">${metrics.map(([id,title])=>
       `<button data-group-metric="${id}" aria-pressed="${id===metric}">${title}</button>`).join('')}</div>
@@ -84,14 +86,14 @@ function view({D,u,I,E,sessions,graph}){
     ${days.length?`<div class="mf-small group-note">截至 ${days.at(-1).date.slice(5)} · 近 30 天有更新 ${report.recent} / ${report.compared} 个可比动作${report.compared&&report.compared<3?' · 样本少':''}</div>
       <div class="group-counts"><span>${counts.improved} 进步</span><span>${counts.flat} 持平</span><span>${counts.declined} 回落</span><span>${counts.pending} 待比较</span></div>
       <div class="mf-small group-note">区间总容量 ${volume==null?'—':fmt(volume)+' kg·次'}${report.loaded<sets?' · '+(sets-report.loaded)+' 组仅计次数':''}</div>`:''}
-    ${excluded?`<div class="mf-small group-note">${excluded} 组热身、递减或无法比较的记录未计入</div>`:''}
+    ${excluded?`<div class="mf-small group-note">${excluded} 组未计入 · ${E(M.Records.excludedText(report.reasons))}</div>`:''}
   </section>${items.length?movements(report,scope,E,I):''}`;
 }
 function click(b,{D,u,Trends,sortedSessions,render,root}){
   const d=b.dataset;
   let scroll=false;
   if(d.scope||d.groupPick){
-    u.trendScope=d.scope||'muscle';
+    u.trendScope=d.scope||'muscle';u.compareOptions={};
     u.groupHelp=false;
     if(d.groupPick){u.groupMuscle=d.groupPick;u.groupMetric='change';scroll=true;}
   }else if(d.groupSplit!==undefined)u.groupSplit=Number(d.groupSplit);
@@ -100,12 +102,12 @@ function click(b,{D,u,Trends,sortedSessions,render,root}){
   else if(b.hasAttribute('data-group-help')){u.groupHelp=!u.groupHelp;render();return true;}
   else if(d.groupOpen){
     const choices=Trends.variants(sortedSessions()).get(d.groupOpen)||[];
-    const index=choices.findIndex(v=>v.kind===d.kindKey&&v.variant===d.grip);
+    const index=choices.findIndex(v=>M.Records.key(v)===d.trackKey);
     if(index<0)return false;
     const scope=scopeFor(D,u);
     u.groupMuscle=scope.muscle;u.groupSplit=scope.split;
     u.trendScope='single';u.trendExercise=d.groupOpen;u.trendChoice=index;
-    u.metric='combined';u.trendMethod='performance';
+    u.compareOptions={};u.metric='combined';u.trendMethod='performance';
     u.trendTarget=null;u.trendHelp=false;u.trendLoad=null;
     scroll=true;
   }else return false;

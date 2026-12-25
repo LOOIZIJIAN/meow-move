@@ -24,7 +24,7 @@ public class RestReceiver extends BroadcastReceiver {
         long ms=running?Math.max(0,timer.optLong("endAt")-System.currentTimeMillis()):timer.optLong("remainingMs");
         String cycle=timer.optString("cycleId"),time=String.format(java.util.Locale.ROOT,"%02d:%02d",(ms+999)/60000,((ms+999)/1000)%60);
         PendingIntent toggle=action(c,cycle,running?"pause":"resume",12),extend=action(c,cycle,"extend",13),reset=action(c,cycle,"reset",14);
-        Notification.Builder builder=new Notification.Builder(c,"rest-progress").setSmallIcon(R.drawable.ic_rest).setContentTitle("喵练 · "+(paused?"休息已暂停":"组间休息"))
+        Notification.Builder builder=new Notification.Builder(c,"rest-progress").setSmallIcon(R.drawable.ic_rest).setContentTitle("Setlog · "+(paused?"休息已暂停":"组间休息"))
             .setContentText(paused?"剩余 "+time:"休息好，再开始下一组。").setContentIntent(open(c)).setOnlyAlertOnce(true).setOngoing(true)
             .addAction(new Notification.Action.Builder(null,running?"暂停":"继续",toggle).build())
             .addAction(new Notification.Action.Builder(null,"+15秒",extend).build())
@@ -75,6 +75,6 @@ public class RestReceiver extends BroadcastReceiver {
         boolean sound=preferences.optBoolean("restSound",false);String channelId=sound?"rest-sound-v2":"rest-silent-v2";
         NotificationChannel channel=new NotificationChannel(channelId,sound?"休息到时 · 声音":"休息到时 · 静音",NotificationManager.IMPORTANCE_HIGH);channel.enableVibration(true);
         channel.setSound(sound?RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION):null,new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());manager.createNotificationChannel(channel);
-        manager.notify(10,new Notification.Builder(c,channelId).setSmallIcon(R.drawable.ic_rest).setContentTitle("喵练 · 休息时间到啦").setContentText("准备好后，再开始下一组。").setContentIntent(open(c)).setAutoCancel(true).build());
+        manager.notify(10,new Notification.Builder(c,channelId).setSmallIcon(R.drawable.ic_rest).setContentTitle("Setlog · 休息时间到啦").setContentText("准备好后，再开始下一组。").setContentIntent(open(c)).setAutoCancel(true).build());
     }catch(Exception ignored){}}
 }

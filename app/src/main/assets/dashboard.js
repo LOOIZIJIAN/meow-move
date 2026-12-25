@@ -43,22 +43,34 @@ function ranking(state,entries){
 
 function weeklyCard({D,I}){
   const dates=week(D),total=dates.reduce((sum,x)=>sum+x.count,0),target=D.preferences.weeklyGoal;
+  const today=M.day(),cursor=new Date(dates[0].date+'T12:00:00');
+  cursor.setDate(cursor.getDate()-11*7);
+  const counts=new Map();
+  for(const s of D.sessions)if(s.date<=today)counts.set(s.date,(counts.get(s.date)||0)+1);
+  let days=0;
+  const cells=Array.from({length:84},()=>{
+    const date=M.day(cursor),count=counts.get(date)||0;
+    if(count)days++;
+    cursor.setDate(cursor.getDate()+1);
+    return `<i class="level-${date>today?'next':Math.min(2,count)}"></i>`;
+  }).join('');
   return `<section class="week-card" aria-label="本周训练">
-    <div class="week-landscape">
+    <div class="week-top">
       <button class="week-goal" data-action="weeklyGoal" aria-label="本周训练 ${total} 次，目标 ${target} 次，调整每周目标">
-        <span>本周训练 ${I('pencil',13)}</span>
-        <strong>${total}<small> / ${target} <b>次</b></small></strong>
-        <i><i style="width:${Math.min(total/target*100,100)}%"></i></i>
-        <em>${target>total?'还差 '+(target-total)+' 次达成目标':'本周目标已达成！'}</em>
+        <span>本周训练 ${I('sliders-horizontal',14)}</span>
+        <strong>${total}<small> / ${target} 次</small></strong>
+        <em>${target>total?'还差 '+(target-total)+' 次达标':'已完成每周目标'}</em>
       </button>
-      <img class="mf-hero-cat" src="${global.MeowArt.mascot(D)}" alt="举哑铃的运动猫咪">
+      <button class="activity-history" data-route="history" aria-label="近 12 周训练 ${days} 天，查看历史">
+        <span class="activity-grid" aria-hidden="true">${cells}</span>
+        <small>近 12 周 · ${days} 天 ${I('arrow-up-right',13)}</small>
+      </button>
     </div>
     <div class="week-days">${dates.map(d=>`<button data-journal-date="${d.date}" ${d.today?'aria-current="date"':''} aria-label="${d.month}月${d.day}日，周${d.weekday}，${d.count} 次训练">
       <small>${d.today?'今天':'周'+d.weekday}</small><b>${d.day}</b>${d.count?'<i></i>':''}
     </button>`).join('')}</div>
   </section>`;
 }
-
 function cardioButton(D,I){
   const target=(D.cardioTimer||!D.active)?'new':'active',clock=(target==='new'?D:D.active).cardioTimer;
   const week=M.Cardio.summary(D.sessions,M.weekStart(),M.day());
@@ -76,22 +88,22 @@ function planSelector({D,u,E,I,S,tint}){
     return `<section class="resume-card">
       <div><span>${I('activity',16)} 训练中</span><small>${n} 组${start.cardio?.length?' · 有氧 '+M.Cardio.duration(M.Cardio.total(start.cardio).seconds):''}已记录</small></div>
       <h2>${E(M.label(start))}</h2>
-      <div class="aero-start-row"><button class="mf-primary dash-start" data-action="start">${I('play',18)}继续训练</button>${cardioButton(D,I)}</div>
+      <div class="aero-start-row"><button class="mf-primary dash-start" data-action="start">${I('plus',18)}继续训练</button>${cardioButton(D,I)}</div>
     </section>`;
   }
-  const symbols=['dumbbell','biceps-flexed','footprints'];
+  const symbols=['arrow-up-from-line','arrow-down-to-line','footprints'];
   const tiles=plans.map((p,i)=>`<button class="pick-plan ${tint(p.muscles[0])}" data-plan="${i}" aria-pressed="${chosen===i}">
-      <span>${split==='three'&&global.MeowArt.theme(D)==='mint'?I(symbols[i],20):S(global.MeowArt.group(p.muscles),54)}</span>
+      <span>${split==='three'?I(symbols[i],20):S(global.MeowArt.group(p.muscles),54)}</span>
       <strong>${p.name}</strong>
       ${split==='three'?`<small>${p.muscles.join(' · ')}</small>`:''}
       ${chosen===i?`<i>${I('check',13)}</i>`:''}
     </button>`).join('');
   return `<section class="dash-plans">
-    <div class="dash-title"><h1>今天练什么</h1>
+    <div class="dash-title"><h1>训练计划</h1>
       <div class="dash-modes" aria-label="训练分化">${[['three','三分化'],['five','五分化'],['custom','自选']].map(([v,label])=>`<button data-split="${v}" aria-pressed="${(custom?'custom':split)===v}">${label}</button>`).join('')}</div>
     </div>
     ${custom?`<div class="dash-custom">${M.MUSCLES.map(m=>`<button class="${tint(m)}" data-muscle="${m}" aria-pressed="${muscles.includes(m)}">${muscles.includes(m)?I('check',14):''}${m}</button>`).join('')}</div>`:`<div class="dash-cards is-${split}">${tiles}</div>`}
-    <div class="aero-start-row"><button class="mf-primary dash-start" data-action="start" ${muscles.length?'':'disabled'}>${I('play',18)}${muscles.length?'开始训练':'请选择部位'}</button>${cardioButton(D,I)}</div>
+    <div class="aero-start-row"><button class="mf-primary dash-start" data-action="start" ${muscles.length?'':'disabled'}>${I('plus',18)}${muscles.length?'开始训练':'请选择部位'}</button>${cardioButton(D,I)}</div>
   </section>`;
 }
 
@@ -106,10 +118,10 @@ function view(ctx){
     ['data-action="library"','books','动作库','blue'],
     ['data-action="timer"','stopwatch','休息计时','sage']
   ];
-  return weeklyCard(ctx)+XU.planCard()+planSelector(ctx)+`
+  return weeklyCard(ctx)+XU.planCard()+planSelector(ctx)+global.MeowBodyUI.shortcut(D)+`
     <div class="dash-tools">${actions.map(([action,icon,label,color])=>`<button ${action} class="${color}">${S(icon,34)}<span>${label}</span></button>`).join('')}</div>
     ${last?`<button class="dash-last" data-action="repeat">
-      <span>${I('repeat-2',19)}</span><span><strong>沿用上次训练</strong><small>${last.date.slice(5).replace('-','/')} · ${E(M.label(last))} · ${last.exercises.length} 个动作</small></span>${I('chevron-right',16)}</button>`:''}
+      <span>${I('repeat-2',19)}</span><span><strong>重复上次训练</strong><small>${last.date.slice(5).replace('-','/')} · ${E(M.label(last))} · ${last.exercises.length} 个动作</small></span>${I('chevron-right',16)}</button>`:''}
     ${templates.length&&!active?TU.shortcuts(D):''}
     <div class="dash-title"><h2>${list.some(e=>recentEntries.has(e.id)||D.exerciseSettings?.[e.id]?.favorite)?'常练动作':'按部位选动作'}</h2>
       <button class="dash-link" data-action="newExercise">${I('plus',16)}新动作</button>

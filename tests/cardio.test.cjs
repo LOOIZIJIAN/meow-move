@@ -53,14 +53,14 @@ test('invalid entries, timestamps, duplicate ids and future manual dates are rej
   D.sessions[0].cardio.push(D.sessions[0].cardio[0]);
   assert.throws(()=>M.validate(D));
 });
-test('standalone sessions affect attendance and rewards, never lifting metrics',()=>{
+test('standalone sessions affect attendance, never lifting metrics',()=>{
   const D=state();
   D.preferences.weeklyGoal=1;
   const s=M.saveCardio(D,{date,value:run},now);
   assert.equal(M.timing(s),null);
   assert.equal(M.weekly(D,new Date(now)),1);
-  assert.equal(T.reward(D,date),30);
-  assert.equal(T.reward(D,date),0);
+  assert.equal(D.pet,undefined);
+  assert.deepEqual(T.observeGoals(D,date),[]);
   assert.deepEqual(M.stats(D),{sessions:1,sets:0,muscles:{}});
   assert.equal(Recap.summary(D,s).records,0);
   assert.throws(()=>Recap.draft(D,s));
@@ -80,7 +80,7 @@ test('multiple segments preserve strength drafts, rest deadlines and one complet
   assert.equal(saved.cardio.length,2);
   assert.equal(M.stats(D).sets,1);
   assert.equal(D.sessions.length,1);
-  assert.equal(T.balance(D),10);
+  assert.equal(D.pet,undefined);
   assert.equal(Recap.draft(D,saved).entries.length,1);
   assert.equal(Recap.repeat(D,saved).cardio,undefined);
   M.validate(D);

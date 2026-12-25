@@ -18,19 +18,19 @@ function log(D){
   return Undo.track(D,previous,set);
 }
 
-test('undo restores exact inputs without rewriting preferences, pet or history',()=>{
+test('undo restores exact inputs without rewriting preferences, notifications or history',()=>{
   const D=start(),initial=M.clone(D.active),token=log(D);
   assert.equal(token.exerciseId,initial.currentExerciseId);
   assert.equal(token.setNumber,1);
   assert.equal(D.restTimer.status,'running');
-  D.preferences.catName='小橘';
-  const pet=D.pet,sessions=D.sessions;
+  D.preferences.appearance='dark';
+  const notices=D.notifiedGoals=['already-seen'],sessions=D.sessions;
   assert.equal(Undo.canUndo(D,token),true);
   Undo.revert(D,token);
   assert.deepEqual(D.active,initial);
   assert.deepEqual(D.restTimer,seed.restTimer);
-  assert.equal(D.preferences.catName,'小橘');
-  assert.equal(D.pet,pet);
+  assert.equal(D.preferences.appearance,'dark');
+  assert.equal(D.notifiedGoals,notices);
   assert.equal(D.sessions,sessions);
   assert.equal(Undo.canUndo(D,token),false);
   assert.throws(()=>Undo.revert(D,token));

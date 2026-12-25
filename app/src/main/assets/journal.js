@@ -165,8 +165,8 @@ function view({ D, u, M, E, I, tint, sortedSessions, dates }) {
   const query = u.journalQuery || '';
   const filterBy = u.journalMuscle;
   const label = mode ? '搜索动作、标题或备注' : '搜索本月动作、标题或备注';
-  return `<section class="mj" aria-label="训练足迹">
-    <div class="mj-head"><h1 class="mf-greeting">训练足迹</h1>
+  return `<section class="mj" aria-label="训练历史">
+    <div class="mj-head"><h1 class="mf-greeting">训练历史</h1>
       <div class="mj-mode" role="group" aria-label="显示方式">
         <button data-journal="month" aria-pressed="${!mode}">${I('calendar-days', 15)}日历</button>
         <button data-journal="list" aria-pressed="${mode}">${I('list', 15)}全部</button>

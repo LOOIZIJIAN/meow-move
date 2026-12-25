@@ -21,17 +21,36 @@ import org.json.*;
 public class MainActivity extends Activity {
     private WebView web;
     private FrameLayout viewport;
-    private void applyTheme(boolean mint){
-        int color=mint?getColor(R.color.mint_window):Color.rgb(255,250,243);
-        getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
-        web.setBackgroundColor(color);viewport.setBackgroundColor(color);
+    private boolean darkAppearance;
+    private AlertDialog.Builder dialogBuilder() {
+        return new AlertDialog.Builder(this, darkAppearance
+                ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert);
+    }
+    private void applyAppearance(boolean dark) {
+        darkAppearance = dark;
+        int color = dark ? Color.rgb(9,9,11) : Color.WHITE;
+        Window window = getWindow();
+        window.setStatusBarColor(color);
+        window.setNavigationBarColor(color);
+        web.setBackgroundColor(color);
+        viewport.setBackgroundColor(color);
+        if (Build.VERSION.SDK_INT >= 30) {
+            int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            window.getInsetsController().setSystemBarsAppearance(dark ? 0 : mask, mask);
+        } else {
+            View decor = window.getDecorView();
+            int mask = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            int flags = decor.getSystemUiVisibility();
+            decor.setSystemUiVisibility(dark ? flags & ~mask : flags | mask);
+        }
     }
     private boolean restRegistered;
     private final BroadcastReceiver restChanges=new BroadcastReceiver(){public void onReceive(Context c,Intent intent){try{event(new JSONObject().put("type","restChanged"));}catch(Exception ignored){}}};
     static volatile boolean foreground;
     static boolean isVisible(Context context){return foreground&&((PowerManager)context.getSystemService(POWER_SERVICE)).isInteractive()&&!((KeyguardManager)context.getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked();}
     private static final String ORIGIN="https://appassets.androidplatform.net/";
-    private static final int BACKUP=21,EXPORT=22,IMPORT=23,PLAN=24;
+    private static final int BACKUP=21,EXPORT=22,IMPORT=23,PLAN=24,CHECK_EXPORT=25;
     // API 28-32 uses a signature permission; the not-exported receiver flag starts at API 33.
     @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag")
     @Override public void onCreate(Bundle state){super.onCreate(state);
@@ -39,9 +58,10 @@ public class MainActivity extends Activity {
         web=new WebView(this);
         // WebView does not reliably inset its HTML viewport when padded directly.
         // Inset the parent instead so fixed controls and the keyboard share the safe viewport.
-        viewport=new FrameLayout(this);applyTheme(true);
+        viewport=new FrameLayout(this);applyAppearance(true);
         viewport.addView(web,new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));setContentView(viewport);
-        if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(false);getWindow().getInsetsController().setSystemBarsAppearance(WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);viewport.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=insets.getInsets(WindowInsets.Type.ime());v.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));return WindowInsets.CONSUMED;});viewport.requestApplyInsets();}
+        if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(false);
+            viewport.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=insets.getInsets(WindowInsets.Type.ime());v.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));return WindowInsets.CONSUMED;});viewport.requestApplyInsets();}
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(false);settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);settings.setTextZoom(100);
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
         web.addJavascriptInterface(new Bridge(),"Android");
@@ -111,9 +131,9 @@ public class MainActivity extends Activity {
             exportNotice("未能确认导出文件内容，请重新导出");
             return;
         }
-        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
+        AlertDialog.Builder dialog = dialogBuilder()
                 .setTitle("无法确认文件已完整保存")
-                .setMessage("请检查保存位置和可用空间。空文件无法使用，原训练记录仍在喵练中。")
+                .setMessage("请检查保存位置和可用空间。空文件无法使用，原训练记录仍在Setlog中。")
                 .setNegativeButton("取消", (d, w) -> file.discard())
                 .setOnCancelListener(d -> file.discard())
                 .setPositiveButton("重选位置", (d, w) -> chooseExportDestination(file));
@@ -123,19 +143,54 @@ public class MainActivity extends Activity {
         dialog.show();
     }
 
+    private void showInspection(String label, DocumentExport.Inspection check, boolean saved) {
+        String title = check.bytes < 0 ? "未能读回文件" : check.bytes == 0 ? "文件确实为空" :
+                saved ? "已保存并核对内容" : "已读取文件";
+        String message = label + "\n\n" + check.summary();
+        if (isFinishing() || isDestroyed()) {
+            exportNotice(title + " · " + check.summary());
+            return;
+        }
+        AlertDialog.Builder dialog = dialogBuilder()
+                .setTitle(title).setMessage(message).setPositiveButton("知道了", null);
+        if (!check.preview.isEmpty()) {
+            dialog.setNeutralButton("预览开头", (d, w) -> dialogBuilder()
+                    .setTitle("文件内容预览").setMessage(check.preview)
+                    .setPositiveButton("关闭", null).show());
+        }
+        dialog.show();
+    }
+
+    private void inspectExisting(Uri uri) {
+        if (uri == null) return;
+        DocumentExport.IO.execute(() -> {
+            try {
+                String label = name(uri);
+                DocumentExport.Inspection check = DocumentExport.inspect(
+                        DocumentExport.target(getContentResolver(), uri), null);
+                runOnUiThread(() -> showInspection(label, check, false));
+            } catch (IOException | RuntimeException e) {
+                exportNotice("无法读取，请检查文件权限及大小（最多 20 MB）");
+            }
+        });
+    }
+
     // A null destination here is only used for an explicit "save to Downloads" action.
     private void saveExport(DocumentExport file, Uri destination) {
         ContentResolver resolver = getContentResolver();
         DocumentExport.IO.execute(() -> {
             try {
-                if (destination != null) file.save(resolver, destination);
-                else file.download(resolver);
+                Uri result = destination;
+                if (result != null) file.save(resolver, result);
+                else result = file.download(resolver);
+                String label = (destination == null ? "下载 / " + DocumentExport.DOWNLOAD_FOLDER + " / " : "")
+                        + name(result, file.name);
+                DocumentExport.Inspection check = file.confirm(DocumentExport.target(resolver, result));
+                file.discard();
+                runOnUiThread(() -> showInspection(label, check, true));
             } catch (IOException | RuntimeException failed) {
                 runOnUiThread(() -> exportFailed(file));
-                return;
             }
-            file.discard();
-            exportNotice((destination == null ? "已保存到下载" : "已保存导出文件") + " · " + file.bytes + " 字节");
         });
     }
 
@@ -156,7 +211,9 @@ public class MainActivity extends Activity {
     }
 
     private final class Bridge {
-        @JavascriptInterface public void setMintTheme(boolean mint){runOnUiThread(()->applyTheme(mint));}
+        @JavascriptInterface public void setAppearance(boolean dark) {
+            runOnUiThread(() -> applyAppearance(dark));
+        }
         @JavascriptInterface public String load(){try{return Store.get(MainActivity.this).load();}catch(Exception e){return error(e);}}
         @JavascriptInterface public String save(String value,boolean backupNow){try{
             JSONObject data=Store.get(MainActivity.this).saveFromWeb(value,backupNow);
@@ -164,10 +221,18 @@ public class MainActivity extends Activity {
             return new JSONObject().put("ok",true).put("timer",data.optJSONObject("restTimer")).toString();
         }catch(Exception e){return error(e);}}
         @JavascriptInterface public String backupStatus(){return Backup.status(MainActivity.this);}
-        @JavascriptInterface public void chooseBackup(){runOnUiThread(()->picker(Intent.ACTION_CREATE_DOCUMENT,"application/json",BACKUP,"meow-move-backup.json"));}
+        @JavascriptInterface public void chooseBackup(){runOnUiThread(()->picker(Intent.ACTION_CREATE_DOCUMENT,"application/json",BACKUP,"setlog-backup.json"));}
         @JavascriptInterface public void backupNow(){Backup.changed(MainActivity.this);Backup.kick(MainActivity.this);notice("正在更新备份文件");}
         @JavascriptInterface public void disconnectBackup(){Backup.disconnect(MainActivity.this);notice("已停止自动备份，原备份文件仍保留");}
         @JavascriptInterface public void importFile(){runOnUiThread(()->picker(Intent.ACTION_OPEN_DOCUMENT,"*/*",IMPORT,null));}
+        @JavascriptInterface public void checkExport() {
+            runOnUiThread(() -> {
+                Intent open = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
+                        .addCategory(Intent.CATEGORY_OPENABLE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try { startActivityForResult(open, CHECK_EXPORT); }
+                catch (ActivityNotFoundException e) { exportNotice("手机没有可用的文件选择器"); }
+            });
+        }
         @JavascriptInterface public boolean supportsDownloads(){return Build.VERSION.SDK_INT >= 29;}
         @JavascriptInterface public void saveToDownloads(String name, String mime, String contents) {
             sendDocument(name, mime, contents, false, true);
@@ -241,14 +306,28 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent intent){super.onActivityResult(request,result,intent);
         if(request==EXPORT){finishExport(result,intent);return;}
+        if(request==CHECK_EXPORT){
+            if(result==RESULT_OK)inspectExisting(DocumentExport.destination(intent));
+            return;
+        }
         if(result!=RESULT_OK||intent==null||intent.getData()==null&&intent.getClipData()==null)return;
         if(request==BACKUP){Uri uri=intent.getData();int flags=intent.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             try{if((flags&Intent.FLAG_GRANT_WRITE_URI_PERMISSION)==0)throw new SecurityException();if((flags&Intent.FLAG_GRANT_READ_URI_PERMISSION)!=0)getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);else getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_WRITE_URI_PERMISSION);Backup.prefs(this).edit().putString("uri",uri.toString()).putBoolean("drive",uri.getAuthority()!=null&&uri.getAuthority().contains("com.google.android.apps.docs")).putString("name",name(uri)).putBoolean("pending",true).putString("error","").apply();Backup.schedule(this);Backup.kick(this);notice("自动备份已启用");}catch(Exception e){notice("该位置不支持持续写入，请重新选择备份文件");}
         }
         if(request==PLAN){Uri uri=intent.getData();try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);getSharedPreferences("plan",MODE_PRIVATE).edit().putString("uri",uri.toString()).putString("name",name(uri)).putString("error","").apply();readPlanFile(true);}catch(Exception e){notice("这个位置不能持续读取，请从 Google Drive 选择计划文件");}}
-        if(request==IMPORT){ArrayList<Uri> uris=new ArrayList<>();if(intent.getClipData()!=null){for(int n=0;n<Math.min(100,intent.getClipData().getItemCount());n++)uris.add(intent.getClipData().getItemAt(n).getUri());}else uris.add(intent.getData());Backup.IO.execute(()->{try{JSONArray files=new JSONArray();for(Uri uri:uris){String text=Store.read(getContentResolver().openInputStream(uri),20*1024*1024);byte[] digest=MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));StringBuilder h=new StringBuilder();for(byte v:digest)h.append(String.format("%02x",v));files.put(new JSONObject().put("name",name(uri)).put("text",text).put("id","note-"+h));}event(new JSONObject().put("type","import").put("files",files));}catch(Exception e){notice("无法读取文件，请选择 Markdown 笔记或喵练 JSON 备份");}});}
+        if(request==IMPORT){ArrayList<Uri> uris=new ArrayList<>();if(intent.getClipData()!=null){for(int n=0;n<Math.min(100,intent.getClipData().getItemCount());n++)uris.add(intent.getClipData().getItemAt(n).getUri());}else uris.add(intent.getData());Backup.IO.execute(()->{try{JSONArray files=new JSONArray();for(Uri uri:uris){String text=Store.read(getContentResolver().openInputStream(uri),20*1024*1024);byte[] digest=MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));StringBuilder h=new StringBuilder();for(byte v:digest)h.append(String.format("%02x",v));files.put(new JSONObject().put("name",name(uri)).put("text",text).put("id","note-"+h));}event(new JSONObject().put("type","import").put("files",files));}catch(Exception e){notice("无法读取文件，请选择 Markdown 笔记或Setlog JSON 备份");}});}
     }
     private void readPlanFile(boolean fresh){SharedPreferences p=getSharedPreferences("plan",MODE_PRIVATE);String uri=p.getString("uri","");if(uri.isEmpty())return;
         Backup.IO.execute(()->{try{String text=Store.read(getContentResolver().openInputStream(Uri.parse(uri)),1024*1024);p.edit().putLong("readAt",System.currentTimeMillis()).putString("error","").apply();event(new JSONObject().put("type","plan").put("text",text).put("fresh",fresh));}catch(Exception e){p.edit().putString("error","计划文件暂时读不到，请检查网络或重新选择").apply();if(fresh)notice("计划文件读不到，请重新选择");}});}
-    private String name(Uri uri){try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){return c!=null&&c.moveToFirst()?c.getString(0):"meow-move-backup.json";}catch(Exception e){return "meow-move-backup.json";}}
+    private String name(Uri uri) {
+        return name(uri, "setlog-backup.json");
+    }
+
+    private String name(Uri uri, String fallback) {
+        try (Cursor c = getContentResolver().query(uri,
+                new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && !c.isNull(0)) return c.getString(0);
+        } catch (RuntimeException ignored) {}
+        return fallback;
+    }
 }

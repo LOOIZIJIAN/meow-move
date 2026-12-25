@@ -30,7 +30,36 @@ public class TrainingNativeTest extends InstrumentationTestCase {
         return null;
     }
     private void waitStatus(String expected)throws Exception{for(int i=0;i<50;i++){if(expected.equals(load().getJSONObject("restTimer").getString("status")))return;Thread.sleep(100);}assertEquals(expected,load().getJSONObject("restTimer").getString("status"));}
-    private void action(int index)throws Exception{Notification n=awaitNotification(11,true);assertEquals(3,n.actions.length);n.actions[index].actionIntent.send();Thread.sleep(250);}
+    private void action(int index) throws Exception {
+        Notification n = awaitNotification(11, true);
+        assertEquals(3, n.actions.length);
+        long revision = load().getJSONObject("restTimer").optLong("controlRevision");
+        n.actions[index].actionIntent.send();
+        // Broadcast delivery can outlast a fixed sleep on a busy emulator.
+        for(int i=0;i<60;i++){
+            if(load().getJSONObject("restTimer").optLong("controlRevision")>revision)return;
+            Thread.sleep(75);
+        }
+        fail("Timer control was not committed");
+    }
+    public void testPreUpgradeSnapshotAndDailyRecordRoundTrip() throws Exception {
+        JSONObject data = new JSONObject(Store.read(c.getAssets().open("seed.json"),20*1024*1024));
+        data.getJSONObject("preferences").put("catName","pre-upgrade");
+        store.save(data.toString());
+        JSONObject row=new JSONObject().put("date","2000-01-02").put("userId","local")
+                .put("weight",75.2).put("modifiedAt",10).put("clock",new JSONObject().put("weight",10));
+        data.put("trackingRevision",2).put("measures",new JSONObject().put("version",1).put("userId","local")
+                .put("days",new JSONObject().put("2000-01-02",row)).put("removed",new JSONObject()).put("phases",new JSONArray()));
+        store.saveFromWeb(data.toString(),false);
+        String previous=store.backupVersions().getJSONObject(0).getString("name");
+        JSONObject before=new JSONObject(store.recoveryVersion(previous));
+        assertFalse(before.has("measures"));
+        assertEquals("pre-upgrade",before.getJSONObject("preferences").getString("catName"));
+        store.saveFromWeb(data.toString(),false);
+        assertEquals(previous,store.backupVersions().getJSONObject(0).getString("name"));
+        assertEquals(75.2,load().getJSONObject("measures").getJSONObject("days")
+                .getJSONObject("2000-01-02").getDouble("weight"),0.0001);
+    }
     public void testNotificationControlsAndStaleWebSave()throws Exception{
         JSONObject data=new JSONObject(Store.read(c.getAssets().open("seed.json"),20*1024*1024));data.getJSONObject("preferences").put("restNotifications",true);
         JSONObject timer=data.getJSONObject("restTimer").put("status","running").put("durationSec",120).put("remainingMs",120000).put("endAt",System.currentTimeMillis()+120000).put("cycleId","native-controls-test").put("controlRevision",0);

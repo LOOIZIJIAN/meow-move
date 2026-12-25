@@ -232,11 +232,6 @@
   "goals": [],
   "templates": [],
   "exerciseSettings": {},
-  "pet": {
-    "ledger": [],
-    "furniture": [],
-    "modifiedAt": 0
-  },
   "preferences": {
     "split": "three",
     "muscles": [
@@ -245,7 +240,6 @@
       "三头"
     ],
     "weeklyGoal": 3,
-    "costume": "classic",
     "restNotifications": false,
     "restSound": false
   },

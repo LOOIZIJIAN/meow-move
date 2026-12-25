@@ -161,7 +161,7 @@ function view({D,s,E,I,S,cat,justFinished}){
       <div><strong>${justFinished?'训练已保存':'训练小结'}</strong>
         <span>${I('clock-3',14)}${time}</span>
       </div>
-      ${justFinished?`<img class="rc-cat" src="${Art.mascot(D)}" alt="">`:S('notebook',42)}
+      ${S('notebook',22)}
     </div>
     <div class="rc-stats${cardio.count?' has-cardio':''}">
       ${count||!cardio.count?stat(timing?.minutes==null?'—':timing.minutes||'&lt;1',cardio.count?'计时分钟':'分钟')+stat(count,'动作')+stat(sets,'总组数'):''}

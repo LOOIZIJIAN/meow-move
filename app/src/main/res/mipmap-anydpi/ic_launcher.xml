@@ -1,7 +1,5 @@
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/mint_launcher"/>
-    <foreground>
-        <inset android:drawable="@drawable/mint_mark" android:inset="14%"/>
-    </foreground>
-    <monochrome android:drawable="@drawable/mint_monochrome"/>
+    <background android:drawable="@android:color/black"/>
+    <foreground android:drawable="@drawable/setlog_mark"/>
+    <monochrome android:drawable="@drawable/setlog_mark"/>
 </adaptive-icon>

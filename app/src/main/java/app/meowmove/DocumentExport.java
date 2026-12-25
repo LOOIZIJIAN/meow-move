@@ -7,11 +7,18 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
+import android.os.ParcelFileDescriptor;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.system.OsConstants;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 
+import java.io.ByteArrayOutputStream;
+import java.io.SyncFailedException;
 import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -109,10 +116,12 @@ final class DocumentExport {
         long size();
     }
 
-    void save(ContentResolver resolver, Uri uri) throws IOException {
-        write(new Target() {
+    static Target target(ContentResolver resolver, Uri uri) {
+        return new Target() {
             public OutputStream open(String mode) throws IOException {
-                return resolver.openOutputStream(uri, mode);
+                ParcelFileDescriptor descriptor = resolver.openFileDescriptor(uri, mode);
+                if (descriptor == null) throw new IOException("No output descriptor");
+                return new ParcelFileDescriptor.AutoCloseOutputStream(descriptor);
             }
             public InputStream read() throws IOException {
                 return resolver.openInputStream(uri);
@@ -123,7 +132,11 @@ final class DocumentExport {
                 } catch (RuntimeException ignored) {}
                 return -1;
             }
-        });
+        };
+    }
+
+    void save(ContentResolver resolver, Uri uri) throws IOException {
+        write(target(resolver, uri));
     }
 
     void write(Target target) throws IOException {
@@ -143,6 +156,15 @@ final class DocumentExport {
                     }
                     if (copied != bytes) throw new IOException("Short copy");
                     out.flush();
+                    // A cloud provider may expose a pipe rather than a regular file.
+                    if (out instanceof FileOutputStream) {
+                        java.io.FileDescriptor fd = ((FileOutputStream) out).getFD();
+                        try {
+                            if (OsConstants.S_ISREG(Os.fstat(fd).st_mode)) fd.sync();
+                        } catch (ErrnoException | SyncFailedException ignored) {
+                            // Always verify via the closed document's reader below.
+                        }
+                    }
                 }
                 // Close is the commit point for many providers. Allow for delayed visibility.
                 if (matches(target)) return;
@@ -155,32 +177,94 @@ final class DocumentExport {
         throw new IOException("Saved document failed verification");
     }
 
-    private boolean matches(Target target) throws IOException {
-        InputStream saved;
-        try {
-            saved = target.read();
-        } catch (IOException | RuntimeException unavailable) {
-            saved = null;
+    static final class Inspection {
+        final long bytes, listed;
+        final String preview;
+
+        Inspection(long bytes, long listed, String preview) {
+            this.bytes = bytes;
+            this.listed = listed;
+            this.preview = preview;
         }
-        // A provider may grant write-only access. In that case require an explicit length.
-        if (saved == null) return target.size() == bytes;
-        try (DataInputStream actual = new DataInputStream(saved);
-             InputStream expected = new FileInputStream(source)) {
-            byte[] a = new byte[16384], b = new byte[a.length];
-            long checked = 0;
-            int n;
-            while ((n = expected.read(a)) != -1) {
-                try {
-                    actual.readFully(b, 0, n);
-                } catch (java.io.EOFException shortFile) {
-                    return false;
-                }
-                for (int i = 0; i < n; i++) if (a[i] != b[i]) return false;
-                checked += n;
-            }
-            return checked == bytes && actual.read() == -1;
+
+        String summary() {
+            if (bytes < 0) return "文件应用报告 " + listed + " 字节，但未允许读回内容。";
+            String text = "实际读回 " + bytes + " 字节";
+            if (listed >= 0 && listed != bytes) text += "\n文件列表报告 " + listed + " 字节，和实际内容不一致。";
+            if (bytes == 0) text += "\n这份文件没有内容，请在 Setlog 中重新导出。";
+            return text;
         }
     }
+
+    // Read a user-picked file without importing it, or check a freshly closed
+    // destination against the immutable snapshot. Never accept a size in place
+    // of a readable but empty or incomplete stream.
+    static Inspection inspect(Target target, DocumentExport reference) throws IOException {
+        InputStream stream;
+        try {
+            stream = target.read();
+        } catch (IOException | RuntimeException unavailable) {
+            stream = null;
+        }
+        if (stream == null) {
+            long listed = target.size();
+            if (reference != null && listed == reference.bytes) return new Inspection(-1, listed, "");
+            throw new IOException("Cannot read document");
+        }
+        byte[] buffer = new byte[16384], expected = new byte[buffer.length];
+        ByteArrayOutputStream head = new ByteArrayOutputStream();
+        long count = 0;
+        try (InputStream input = stream;
+             DataInputStream original = reference == null ? null :
+                     new DataInputStream(new FileInputStream(reference.source))) {
+            int n;
+            while ((n = input.read(buffer)) != -1) {
+                count += n;
+                if (count > 20L * 1024 * 1024) throw new IOException("Document too large");
+                if (original != null) {
+                    if (count > reference.bytes) throw new IOException("Long document");
+                    original.readFully(expected, 0, n);
+                    for (int i = 0; i < n; i++) {
+                        if (buffer[i] != expected[i]) throw new IOException("Mismatched document");
+                    }
+                }
+                if (head.size() < 1024) head.write(buffer, 0, Math.min(n, 1024 - head.size()));
+            }
+            if (reference != null && count != reference.bytes) throw new IOException("Short document");
+        }
+        String text = head.toString(java.nio.charset.StandardCharsets.UTF_8.name()).trim();
+        if (text.length() > 240) text = text.substring(0, 240) + "…";
+        return new Inspection(count, target.size(), text);
+    }
+
+    // Some providers publish asynchronously. Check visibility again after
+    // closing the writer and, for Downloads, *after* clearing IS_PENDING.
+    Inspection confirm(Target target) throws IOException {
+        Inspection result = null;
+        for (int delay : new int[]{200, 400, 800}) {
+            SystemClock.sleep(delay);
+            try {
+                result = inspect(target, this);
+                if (result.bytes == bytes && (result.listed < 0 || result.listed == bytes)) return result;
+            } catch (IOException e) {
+                result = null;
+                if (delay == 800) throw e;
+            }
+        }
+        if (result == null) throw new IOException("Unable to confirm export");
+        return result;
+    }
+
+    private boolean matches(Target target) {
+        try {
+            inspect(target, this);
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    static final String DOWNLOAD_FOLDER = "Setlog";
 
     Uri download(ContentResolver resolver) throws IOException {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) throw new IOException("Downloads unavailable");
@@ -188,6 +272,7 @@ final class DocumentExport {
         ContentValues values = new ContentValues();
         values.put(MediaStore.Downloads.DISPLAY_NAME, name);
         values.put(MediaStore.Downloads.MIME_TYPE, mime);
+        values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + DOWNLOAD_FOLDER + "/");
         values.put(MediaStore.Downloads.IS_PENDING, 1);
         Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
         if (uri == null) throw new IOException("Could not create download");
